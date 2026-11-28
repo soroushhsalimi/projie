@@ -13,6 +13,11 @@ export default {
     close: 'Close',
     error: 'Error',
     skipToContent: 'Skip to main content',
+    date: {
+      day: 'Day',
+      month: 'Month',
+      year: 'Year',
+    },
   },
   brand: {
     eyebrow: 'Housing, made clear',

@@ -13,6 +13,11 @@ export default {
     close: 'بستن',
     error: 'خطا',
     skipToContent: 'پرش به محتوای اصلی',
+    date: {
+      day: 'روز',
+      month: 'ماه',
+      year: 'سال',
+    },
   },
   brand: {
     eyebrow: 'اسکان، ساده و شفاف',

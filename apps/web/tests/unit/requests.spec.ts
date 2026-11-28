@@ -12,6 +12,7 @@ import {
   requestStatusKey,
   roomTypeKey,
 } from '@/modules/requests/format'
+import { jalaliToIso, todayJalali } from '@/shared/jalali'
 
 vi.mock('@/modules/requests/api', () => ({
   requestsApi: {
@@ -80,8 +81,13 @@ describe('RequestsView', () => {
 
     expect(wrapper.text()).toContain('هنوز درخواستی ثبت نکرده‌ای.')
 
+    const moveIn = { jy: todayJalali().jy + 1, jm: 11, jd: 12 }
+    const moveInIso = jalaliToIso(moveIn.jy, moveIn.jm, moveIn.jd)
+
     await wrapper.get('#request-dormitory').setValue('خوابگاه الزهرا')
-    await wrapper.get('#request-move-in').setValue('2027-02-01')
+    await wrapper.get('#request-move-in-year').setValue(String(moveIn.jy))
+    await wrapper.get('#request-move-in-month').setValue(String(moveIn.jm))
+    await wrapper.get('#request-move-in-day').setValue(String(moveIn.jd))
     await wrapper.get('#request-duration').setValue('6')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -89,7 +95,7 @@ describe('RequestsView', () => {
     expect(requestsApi.create).toHaveBeenCalledWith({
       dormitory_name: 'خوابگاه الزهرا',
       room_type: 'double',
-      desired_move_in: '2027-02-01',
+      desired_move_in: moveInIso,
       duration_months: 6,
       note: null,
     })

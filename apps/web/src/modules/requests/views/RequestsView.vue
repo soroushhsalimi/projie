@@ -14,6 +14,7 @@ import {
   roomTypeKey,
 } from '@/modules/requests/format'
 import BrandMark from '@/shared/components/BrandMark.vue'
+import JalaliDateField from '@/shared/components/JalaliDateField.vue'
 
 const { t } = useI18n()
 
@@ -223,12 +224,10 @@ onMounted(load)
                 <label for="request-move-in" class="field-label">
                   {{ t('requests.form.moveIn') }}
                 </label>
-                <input
+                <JalaliDateField
                   id="request-move-in"
                   v-model="moveIn"
-                  type="date"
-                  class="field-input"
-                  :aria-invalid="Boolean(fieldErrors.moveIn)"
+                  :invalid="Boolean(fieldErrors.moveIn)"
                 />
                 <p v-if="fieldErrors.moveIn" class="mt-1 text-xs font-medium text-red-600">
                   {{ fieldErrors.moveIn }}
