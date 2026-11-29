@@ -1,6 +1,11 @@
+import { fileURLToPath, URL } from 'node:url'
+
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{vue,ts}'],
+  content: [
+    fileURLToPath(new URL('./index.html', import.meta.url)),
+    fileURLToPath(new URL('./src/**/*.{vue,ts}', import.meta.url)),
+  ],
   theme: {
     extend: {
       colors: {

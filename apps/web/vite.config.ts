@@ -11,16 +11,11 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
-    host: '127.0.0.1',
+    port: 3000,
+    host: '0.0.0.0',
+    allowedHosts: true,
     watch: {
       ignored: ['**/.*.tmpdir/**', '**/*.tmp', '**/.git/**'],
-    },
-    proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
-      },
     },
   },
   test: {

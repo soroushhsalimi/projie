@@ -1,0 +1,27 @@
+{
+  "name": "sara",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SARA — Self-Governed Dormitory Management System",
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "npm run build --workspace=apps/web",
+    "start": "NODE_ENV=production tsx server.ts",
+    "lint": "npm run typecheck --workspace=apps/web",
+    "test": "npm run test:unit --workspace=apps/web"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.7"
+  }
+}
