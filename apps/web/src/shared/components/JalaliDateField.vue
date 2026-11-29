@@ -77,11 +77,15 @@ watch([year, month, day], () => {
 </script>
 
 <template>
-  <div :id="id" class="grid grid-cols-3 gap-2" role="group">
+  <div
+    :id="id"
+    class="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)_minmax(0,0.85fr)] gap-2"
+    role="group"
+  >
     <select
       :id="`${id}-day`"
       v-model.number="day"
-      class="field-input"
+      class="field-input !px-2.5 !text-[0.82rem]"
       :aria-label="t('common.date.day')"
       :aria-invalid="invalid"
     >
@@ -91,7 +95,7 @@ watch([year, month, day], () => {
     <select
       :id="`${id}-month`"
       v-model.number="month"
-      class="field-input"
+      class="field-input !px-2.5 !text-[0.82rem]"
       :aria-label="t('common.date.month')"
       :aria-invalid="invalid"
     >
@@ -103,7 +107,7 @@ watch([year, month, day], () => {
     <select
       :id="`${id}-year`"
       v-model.number="year"
-      class="field-input"
+      class="field-input !px-2.5 !text-[0.82rem]"
       :aria-label="t('common.date.year')"
       :aria-invalid="invalid"
     >

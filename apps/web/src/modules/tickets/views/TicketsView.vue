@@ -15,7 +15,7 @@ import {
   type TicketAction,
   type TicketFilter,
 } from '@/modules/tickets/format'
-import BrandMark from '@/shared/components/BrandMark.vue'
+import AppShell from '@/shared/components/AppShell.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -124,37 +124,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="min-h-screen bg-sand-50">
-    <header class="sticky top-0 z-30 border-b border-ink-100/80 bg-sand-50/85 backdrop-blur">
-      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <RouterLink to="/dashboard" class="flex items-center gap-2.5">
-          <BrandMark :size="36" decorative />
-          <div class="leading-tight">
-            <span class="text-base font-extrabold text-ink-950">{{ t('app.name') }}</span>
-            <span class="ms-2 hidden text-[0.65rem] tracking-[0.25em] text-ink-400 sm:inline">
-              {{ t('app.latin') }}
-            </span>
-          </div>
-        </RouterLink>
-        <RouterLink to="/dashboard" class="btn-ghost">
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M9 4 2 12l7 8M2 12h20" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <span class="hidden sm:inline">{{ t('tickets.back') }}</span>
-        </RouterLink>
-      </div>
-    </header>
-
-    <main id="main-content" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <section class="flex flex-col gap-2">
-        <p class="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-teal-700">
-          {{ t('tickets.eyebrow') }}
-        </p>
-        <h1 class="text-2xl font-extrabold tracking-tight text-ink-950 sm:text-3xl">
-          {{ t('tickets.title') }}
-        </h1>
-        <p class="max-w-2xl text-sm leading-7 text-ink-500">{{ t('tickets.subtitle') }}</p>
-      </section>
+  <AppShell :title="t('tickets.title')">
+    <main id="main-content">
 
       <div class="mt-6 flex flex-wrap items-center gap-2" role="group" :aria-label="t('tickets.filtersLabel')">
         <button
@@ -315,5 +286,5 @@ onMounted(load)
         </section>
       </div>
     </main>
-  </div>
+  </AppShell>
 </template>

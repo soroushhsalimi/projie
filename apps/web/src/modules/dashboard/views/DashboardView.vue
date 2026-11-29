@@ -1,307 +1,421 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BrandMark from '@/shared/components/BrandMark.vue'
-import { formatDate } from '@/app/i18n'
+import { formatDate, formatNumber } from '@/app/i18n'
 import { useAuthStore } from '@/modules/auth/stores/auth'
+import { complaintsApi } from '@/modules/complaints/api'
+import { guestsApi } from '@/modules/guests/api'
+import { requestsApi } from '@/modules/requests/api'
+import {
+  isActiveRequest,
+  requestStatusClass,
+  requestStatusKey,
+  roomTypeKey,
+} from '@/modules/requests/format'
+import { ticketsApi } from '@/modules/tickets/api'
+import AppIcon from '@/shared/components/AppIcon.vue'
+import type { IconName } from '@/shared/components/AppIcon.vue'
+import AppShell from '@/shared/components/AppShell.vue'
+
+interface MetricCard {
+  key: string
+  label: string
+  value: string
+  hint: string
+  icon: IconName
+}
+
+interface RecentItem {
+  id: string
+  title: string
+  meta: string
+  status: string
+  statusClass: string
+}
+
+interface Shortcut {
+  name: string
+  label: string
+  body: string
+  icon: IconName
+}
 
 const { t } = useI18n()
 const auth = useAuthStore()
-const router = useRouter()
-const signingOut = ref(false)
 
-const initials = computed(() => {
-  const name = auth.user?.full_name?.trim() ?? ''
-  if (!name) return '—'
-  const parts = name.split(/\s+/).slice(0, 2)
-  return parts.map((part) => part.charAt(0)).join('')
+const loading = ref(true)
+const failed = ref(false)
+const cards = ref<MetricCard[]>([])
+const recent = ref<RecentItem[]>([])
+const counts = ref<Record<string, number>>({})
+
+const isStaff = computed(() => auth.user?.role !== 'user')
+const firstName = computed(() => auth.user?.full_name?.trim().split(/\s+/)[0] ?? '')
+const roleLabel = computed(() => (auth.user ? t(`dashboard.roles.${auth.user.role}`) : ''))
+const greetingSubtitle = computed(() =>
+  isStaff.value ? t('dashboard.staffSubtitle') : t('dashboard.subtitle'),
+)
+const recentTitle = computed(() =>
+  isStaff.value ? t('dashboard.recentTitle') : t('dashboard.recentTitleResident'),
+)
+const recentLink = computed(() => (isStaff.value ? '/requests/review' : '/requests'))
+
+const shortcuts = computed<Shortcut[]>(() => {
+  if (!isStaff.value) {
+    return [
+      {
+        name: 'requests',
+        label: t('dashboard.shortcuts.requests'),
+        body: t('dashboard.shortcuts.requestsBody'),
+        icon: 'doc',
+      },
+    ]
+  }
+  return [
+    {
+      name: 'request-review',
+      label: t('dashboard.shortcuts.review'),
+      body: t('dashboard.shortcuts.reviewBody'),
+      icon: 'inbox',
+    },
+    {
+      name: 'tickets',
+      label: t('dashboard.shortcuts.tickets'),
+      body: t('dashboard.shortcuts.ticketsBody'),
+      icon: 'wrench',
+    },
+    {
+      name: 'complaints',
+      label: t('dashboard.shortcuts.complaints'),
+      body: t('dashboard.shortcuts.complaintsBody'),
+      icon: 'flag',
+    },
+    {
+      name: 'guests',
+      label: t('dashboard.shortcuts.guests'),
+      body: t('dashboard.shortcuts.guestsBody'),
+      icon: 'users',
+    },
+  ]
 })
 
-const roleLabel = computed(() => (auth.user ? t(`dashboard.roles.${auth.user.role}`) : ''))
-const statusLabel = computed(() =>
-  auth.user ? t(`dashboard.statuses.${auth.user.status}`) : '',
-)
-
-async function signOut(): Promise<void> {
-  signingOut.value = true
-  await auth.logout()
-  await router.push('/login')
-  signingOut.value = false
+function number(value: number): string {
+  return formatNumber(value)
 }
+
+async function loadStaff(): Promise<void> {
+  const [queue, tickets, complaints, guests] = await Promise.all([
+    requestsApi.listQueue({ status: 'submitted', per_page: 5 }),
+    ticketsApi.list({ status: 'open', per_page: 1 }),
+    complaintsApi.list({ status: 'submitted', per_page: 1 }),
+    guestsApi.list({ status: 'checked_in', per_page: 1 }),
+  ])
+
+  cards.value = [
+    {
+      key: 'queue',
+      label: t('dashboard.stats.queue'),
+      value: number(queue.meta.total),
+      hint: t('dashboard.stats.queueHint'),
+      icon: 'inbox',
+    },
+    {
+      key: 'tickets',
+      label: t('dashboard.stats.tickets'),
+      value: number(tickets.meta.total),
+      hint: t('dashboard.stats.ticketsHint'),
+      icon: 'wrench',
+    },
+    {
+      key: 'complaints',
+      label: t('dashboard.stats.complaints'),
+      value: number(complaints.meta.total),
+      hint: t('dashboard.stats.complaintsHint'),
+      icon: 'flag',
+    },
+    {
+      key: 'guests',
+      label: t('dashboard.stats.guests'),
+      value: number(guests.meta.total),
+      hint: t('dashboard.stats.guestsHint'),
+      icon: 'users',
+    },
+  ]
+
+  counts.value = {
+    'request-review': queue.meta.total,
+    tickets: tickets.meta.total,
+    complaints: complaints.meta.total,
+    guests: guests.meta.total,
+  }
+
+  recent.value = queue.items.map((item) => ({
+    id: item.id,
+    title: `${item.applicant_name} · ${item.dormitory_name}`,
+    meta: `${t(roomTypeKey(item.room_type))} · ${formatDate(item.desired_move_in)}`,
+    status: t(requestStatusKey(item.status)),
+    statusClass: requestStatusClass(item.status),
+  }))
+}
+
+async function loadResident(): Promise<void> {
+  const page = await requestsApi.list()
+  const active = page.items.filter((item) => isActiveRequest(item.status))
+
+  cards.value = [
+    {
+      key: 'myRequests',
+      label: t('dashboard.stats.myRequests'),
+      value: number(page.meta.total),
+      hint: t('dashboard.stats.myRequestsHint'),
+      icon: 'doc',
+    },
+    {
+      key: 'activeRequest',
+      label: t('dashboard.stats.activeRequest'),
+      value: active.length ? t(requestStatusKey(active[0]!.status)) : '—',
+      hint: t('dashboard.stats.activeRequestHint'),
+      icon: 'clock',
+    },
+    {
+      key: 'accountStatus',
+      label: t('dashboard.stats.accountStatus'),
+      value: auth.user ? t(`dashboard.statuses.${auth.user.status}`) : '—',
+      hint: t('dashboard.stats.accountStatusHint'),
+      icon: 'shield',
+    },
+    {
+      key: 'memberSince',
+      label: t('dashboard.memberSince'),
+      value: auth.user ? formatDate(auth.user.created_at) : '—',
+      hint: t('dashboard.stats.memberSinceHint'),
+      icon: 'spark',
+    },
+  ]
+
+  counts.value = { requests: page.meta.total }
+  recent.value = page.items.slice(0, 5).map((item) => ({
+    id: item.id,
+    title: item.dormitory_name,
+    meta: `${t(roomTypeKey(item.room_type))} · ${formatDate(item.desired_move_in)}`,
+    status: t(requestStatusKey(item.status)),
+    statusClass: requestStatusClass(item.status),
+  }))
+}
+
+async function load(): Promise<void> {
+  loading.value = true
+  failed.value = false
+  try {
+    if (isStaff.value) await loadStaff()
+    else await loadResident()
+  } catch {
+    failed.value = true
+    cards.value = []
+    recent.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
 </script>
 
 <template>
-  <div class="min-h-screen bg-sand-50">
-    <header class="sticky top-0 z-30 border-b border-ink-100/80 bg-sand-50/85 backdrop-blur">
-      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <RouterLink to="/dashboard" class="flex items-center gap-2.5">
-          <BrandMark :size="36" decorative />
-          <div class="leading-tight">
-            <span class="text-base font-extrabold text-ink-950">{{ t('app.name') }}</span>
-            <span class="ms-2 hidden text-[0.65rem] tracking-[0.25em] text-ink-400 sm:inline">
-              {{ t('app.latin') }}
-            </span>
-          </div>
-        </RouterLink>
+  <AppShell :title="t('nav.dashboard')" :counts="counts">
+    <section
+      class="relative overflow-hidden rounded-[1.6rem] border border-ink-100 bg-white p-5 shadow-sm sm:p-7"
+    >
+      <div
+        class="pointer-events-none absolute -top-24 end-[-3rem] h-56 w-56 rounded-full bg-teal-400/10 blur-3xl"
+        aria-hidden="true"
+      />
+      <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full border border-teal-200/70 bg-teal-50 px-3 py-1 text-[0.65rem] font-bold text-teal-800"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-teal-500" aria-hidden="true"></span>
+            {{ roleLabel }}
+          </span>
+          <h2 class="mt-3 text-2xl font-extrabold tracking-tight text-ink-950 sm:text-[1.75rem]">
+            {{ t('dashboard.greeting', { name: firstName }) }}
+          </h2>
+          <p class="mt-2 max-w-2xl text-sm leading-7 text-ink-500">{{ greetingSubtitle }}</p>
+        </div>
 
-        <div class="flex items-center gap-2">
-          <div class="hidden items-center gap-2 rounded-full border border-ink-200 bg-white px-3 py-1.5 sm:flex">
-            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-teal-100 text-[0.65rem] font-bold text-teal-800">
-              {{ initials }}
-            </span>
-            <span class="text-xs font-medium text-ink-700">{{ auth.displayName }}</span>
-          </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <RouterLink
+            :to="isStaff ? '/requests/review' : '/requests'"
+            class="inline-flex items-center gap-2 rounded-xl bg-ink-950 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-ink-900"
+          >
+            <AppIcon :name="isStaff ? 'inbox' : 'spark'" :size="16" />
+            {{ isStaff ? t('dashboard.ctaQueue') : t('dashboard.ctaRequest') }}
+          </RouterLink>
           <button
             type="button"
-            class="btn-ghost"
-            :disabled="signingOut"
-            @click="signOut"
+            class="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-xs font-semibold text-ink-600 transition hover:border-ink-300 hover:text-ink-900"
+            :disabled="loading"
+            @click="load"
           >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="hidden sm:inline">
-              {{ signingOut ? t('dashboard.signingOut') : t('dashboard.signOut') }}
-            </span>
+            <AppIcon name="clock" :size="16" />
+            {{ t('dashboard.updated') }}
           </button>
         </div>
       </div>
-    </header>
+    </section>
 
-    <main id="main-content" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <section
-        class="relative overflow-hidden rounded-[2rem] bg-ink-950 p-6 text-white shadow-card sm:p-10"
-      >
-        <div
-          class="pointer-events-none absolute -top-24 end-[-4rem] h-72 w-72 rounded-full bg-teal-500/20 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          class="pointer-events-none absolute inset-0 opacity-40"
-          style="
-            background-image:
-              linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-            background-size: 44px 44px;
+    <p
+      v-if="failed"
+      role="alert"
+      class="mt-4 rounded-2xl border border-red-200 bg-red-50/70 p-4 text-sm font-semibold text-red-700"
+    >
+      {{ t('dashboard.loadFailed') }}
+    </p>
+
+    <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" :aria-busy="loading">
+      <template v-if="loading">
+        <div v-for="index in 4" :key="index" class="skeleton h-[8.5rem] w-full rounded-[1.4rem]"></div>
+      </template>
+      <template v-else>
+        <article
+          v-for="(card, index) in cards"
+          :key="card.key"
+          class="relative flex flex-col overflow-hidden rounded-[1.4rem] border p-5 shadow-sm"
+          :class="
+            index === 0
+              ? 'border-ink-950 bg-ink-950 text-white shadow-card'
+              : 'border-ink-100 bg-white'
           "
-          aria-hidden="true"
-        />
-
-        <div class="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-center gap-4">
-            <div
-              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-xl font-extrabold text-teal-100 backdrop-blur"
+        >
+          <div
+            v-if="index === 0"
+            class="pointer-events-none absolute -bottom-12 -start-8 h-32 w-32 rounded-full bg-teal-500/25 blur-2xl"
+            aria-hidden="true"
+          ></div>
+          <div class="relative flex items-start justify-between gap-3">
+            <p
+              class="text-[0.7rem] font-semibold"
+              :class="index === 0 ? 'text-ink-300' : 'text-ink-500'"
             >
-              {{ initials }}
-            </div>
-            <div>
-              <p class="text-[0.7rem] font-medium tracking-wide text-teal-200/80">
-                {{ t('dashboard.account') }}
-              </p>
-              <h1 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                {{ t('dashboard.welcome', { name: auth.displayName }) }}
-              </h1>
-              <p class="mt-2 max-w-xl text-sm leading-7 text-ink-200/85">
-                {{ t('dashboard.subtitle') }}
-              </p>
-            </div>
+              {{ card.label }}
+            </p>
+            <span
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+              :class="
+                index === 0
+                  ? 'border-white/15 bg-white/10 text-gold-300'
+                  : 'border-ink-100 bg-sand-50 text-teal-700'
+              "
+            >
+              <AppIcon :name="card.icon" :size="17" />
+            </span>
           </div>
+          <p
+            class="relative mt-3 text-3xl font-extrabold tracking-tight"
+            :class="index === 0 ? 'text-white' : 'text-ink-950'"
+          >
+            {{ card.value }}
+          </p>
+          <span
+            class="relative mt-2 w-fit rounded-full px-2.5 py-1 text-[0.62rem] font-bold"
+            :class="
+              index === 0
+                ? 'bg-gold-400/15 text-gold-300'
+                : 'bg-teal-50 text-teal-800'
+            "
+          >
+            {{ card.hint }}
+          </span>
+        </article>
+      </template>
+    </div>
 
-          <div class="flex flex-wrap gap-2">
-            <span class="rounded-full border border-teal-300/30 bg-teal-400/10 px-3 py-1.5 text-xs font-semibold text-teal-100">
-              {{ roleLabel }}
+    <div class="mt-5 grid gap-5 lg:grid-cols-3">
+      <section class="rounded-[1.5rem] border border-ink-100 bg-white p-5 shadow-sm lg:col-span-2">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-sm font-extrabold text-ink-950">{{ recentTitle }}</h3>
+          <RouterLink
+            :to="recentLink"
+            class="inline-flex items-center gap-1 text-[0.7rem] font-bold text-teal-700 transition hover:text-teal-900"
+          >
+            {{ t('dashboard.viewAll') }}
+            <AppIcon name="chevron" :size="14" />
+          </RouterLink>
+        </div>
+
+        <div v-if="loading" class="mt-4 space-y-2">
+          <div v-for="index in 3" :key="index" class="skeleton h-16 w-full rounded-2xl"></div>
+        </div>
+
+        <ul v-else-if="recent.length" class="mt-4 divide-y divide-ink-100">
+          <li
+            v-for="item in recent"
+            :key="item.id"
+            class="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
+          >
+            <div class="min-w-0">
+              <p class="truncate text-[0.82rem] font-bold text-ink-900">{{ item.title }}</p>
+              <p class="mt-1 truncate text-[0.7rem] text-ink-400">{{ item.meta }}</p>
+            </div>
+            <span
+              class="shrink-0 rounded-full border px-2.5 py-1 text-[0.62rem] font-bold"
+              :class="item.statusClass"
+            >
+              {{ item.status }}
             </span>
-            <span class="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-ink-100">
-              {{ statusLabel }}
-            </span>
-          </div>
+          </li>
+        </ul>
+
+        <div
+          v-else
+          class="mt-4 flex flex-col items-center justify-center rounded-2xl border border-dashed border-ink-200 bg-sand-50/60 px-6 py-10 text-center"
+        >
+          <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-ink-300 shadow-sm">
+            <AppIcon name="inbox" :size="20" />
+          </span>
+          <p class="mt-3 text-sm font-bold text-ink-700">{{ t('dashboard.recentEmpty') }}</p>
+          <p class="mt-1 max-w-sm text-xs leading-6 text-ink-400">
+            {{ t('dashboard.recentEmptyHint') }}
+          </p>
         </div>
       </section>
 
-      <div v-if="auth.user" class="mt-6 grid gap-6 lg:grid-cols-3">
-        <section class="rounded-[1.75rem] border border-ink-100 bg-white p-6 shadow-sm lg:col-span-2">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-bold text-ink-950">{{ t('dashboard.account') }}</h2>
-            <span class="text-[0.65rem] font-medium uppercase tracking-wider text-ink-400">
-              {{ t('dashboard.memberSince') }} {{ formatDate(auth.user.created_at) }}
-            </span>
-          </div>
+      <section class="rounded-[1.5rem] border border-ink-100 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-ink-950">{{ t('dashboard.shortcutsTitle') }}</h3>
+          <span class="text-[0.6rem] font-medium tracking-wide text-ink-400">
+            {{ t('dashboard.shortcutsHint') }}
+          </span>
+        </div>
 
-          <dl class="mt-5 grid gap-4 sm:grid-cols-2">
-            <div class="rounded-2xl bg-sand-50 p-4">
-              <dt class="text-[0.7rem] text-ink-400">{{ t('auth.fullName') }}</dt>
-              <dd class="mt-1 text-sm font-semibold text-ink-900">{{ auth.user.full_name }}</dd>
-            </div>
-            <div class="rounded-2xl bg-sand-50 p-4">
-              <dt class="text-[0.7rem] text-ink-400">{{ t('auth.email') }}</dt>
-              <dd class="mt-1 truncate text-sm font-semibold text-ink-900" dir="ltr">
-                {{ auth.user.email }}
-              </dd>
-            </div>
-            <div class="rounded-2xl bg-sand-50 p-4">
-              <dt class="text-[0.7rem] text-ink-400">{{ t('auth.phone') }}</dt>
-              <dd class="mt-1 text-sm font-semibold text-ink-900" dir="ltr">
-                {{ auth.user.phone || '—' }}
-              </dd>
-            </div>
-            <div class="rounded-2xl bg-sand-50 p-4">
-              <dt class="text-[0.7rem] text-ink-400">{{ t('dashboard.role') }}</dt>
-              <dd class="mt-1 text-sm font-semibold text-ink-900">{{ roleLabel }}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="rounded-[1.75rem] border border-ink-100 bg-white p-6 shadow-sm">
-          <div class="flex items-center gap-2">
-            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4Z" />
-                <path d="m9 12 2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </span>
-            <h2 class="text-sm font-bold text-ink-950">{{ t('dashboard.security') }}</h2>
-          </div>
-          <p class="mt-3 text-xs leading-6 text-ink-500">{{ t('dashboard.securityBody') }}</p>
-        </section>
-
-        <section
-          v-if="auth.user.role !== 'user'"
-          class="rounded-[1.75rem] border border-ink-100 bg-white p-6 shadow-sm lg:col-span-3"
-        >
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="max-w-2xl">
-              <p class="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-teal-700">
-                {{ t('dashboard.ticketsEyebrow') }}
-              </p>
-              <h2 class="mt-2 text-lg font-extrabold text-ink-950">
-                {{ t('dashboard.ticketsTitle') }}
-              </h2>
-              <p class="mt-2 text-sm leading-7 text-ink-500">
-                {{ t('dashboard.ticketsBody') }}
-              </p>
-            </div>
+        <ul class="mt-4 space-y-2">
+          <li v-for="shortcut in shortcuts" :key="shortcut.name">
             <RouterLink
-              to="/tickets"
-              class="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-700"
+              :to="{ name: shortcut.name }"
+              class="group flex items-center gap-3 rounded-2xl border border-transparent px-3 py-3 transition hover:border-ink-100 hover:bg-sand-50"
             >
-              {{ t('dashboard.ticketsCta') }}
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 19l-5-7 5-7M5 12h9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-50 text-ink-600 transition group-hover:bg-teal-50 group-hover:text-teal-700"
+              >
+                <AppIcon :name="shortcut.icon" :size="17" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[0.8rem] font-bold text-ink-900">
+                  {{ shortcut.label }}
+                </span>
+                <span class="mt-0.5 block truncate text-[0.68rem] text-ink-400">
+                  {{ shortcut.body }}
+                </span>
+              </span>
+              <span class="text-ink-300 transition group-hover:text-teal-600">
+                <AppIcon name="chevron" :size="15" />
+              </span>
             </RouterLink>
-          </div>
-        </section>
-
-        <section
-          v-if="auth.user.role !== 'user'"
-          class="rounded-[1.75rem] border border-ink-100 bg-white p-6 shadow-sm lg:col-span-3"
-        >
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="max-w-2xl">
-              <p class="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-teal-700">
-                {{ t('dashboard.complaintsEyebrow') }}
-              </p>
-              <h2 class="mt-2 text-lg font-extrabold text-ink-950">
-                {{ t('dashboard.complaintsTitle') }}
-              </h2>
-              <p class="mt-2 text-sm leading-7 text-ink-500">
-                {{ t('dashboard.complaintsBody') }}
-              </p>
-            </div>
-            <RouterLink
-              to="/complaints"
-              class="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-700"
-            >
-              {{ t('dashboard.complaintsCta') }}
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 19l-5-7 5-7M5 12h9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </RouterLink>
-          </div>
-        </section>
-
-        <section
-          v-if="auth.user.role !== 'user'"
-          class="rounded-[1.75rem] border border-ink-100 bg-white p-6 shadow-sm lg:col-span-3"
-        >
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="max-w-2xl">
-              <p class="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-teal-700">
-                {{ t('dashboard.guestsEyebrow') }}
-              </p>
-              <h2 class="mt-2 text-lg font-extrabold text-ink-950">
-                {{ t('dashboard.guestsTitle') }}
-              </h2>
-              <p class="mt-2 text-sm leading-7 text-ink-500">
-                {{ t('dashboard.guestsBody') }}
-              </p>
-            </div>
-            <RouterLink
-              to="/guests"
-              class="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-700"
-            >
-              {{ t('dashboard.guestsCta') }}
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 19l-5-7 5-7M5 12h9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </RouterLink>
-          </div>
-        </section>
-
-        <section
-          v-if="auth.user.role !== 'user'"
-          class="rounded-[1.75rem] border border-ink-100 bg-white p-6 shadow-sm lg:col-span-3"
-        >
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="max-w-2xl">
-              <p class="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-teal-700">
-                {{ t('dashboard.requestReviewEyebrow') }}
-              </p>
-              <h2 class="mt-2 text-lg font-extrabold text-ink-950">
-                {{ t('dashboard.requestReviewTitle') }}
-              </h2>
-              <p class="mt-2 text-sm leading-7 text-ink-500">
-                {{ t('dashboard.requestReviewBody') }}
-              </p>
-            </div>
-            <RouterLink
-              to="/requests/review"
-              class="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-700"
-            >
-              {{ t('dashboard.requestReviewCta') }}
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 19l-5-7 5-7M5 12h9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </RouterLink>
-          </div>
-        </section>
-
-        <section
-          v-if="auth.user.role === 'user'"
-          class="relative overflow-hidden rounded-[1.75rem] border border-teal-200/70 bg-gradient-to-bl from-teal-50 via-white to-sand-50 p-6 shadow-sm lg:col-span-3"
-        >
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="max-w-2xl">
-              <p class="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-teal-700">
-                {{ t('dashboard.nextStep') }}
-              </p>
-              <h2 class="mt-2 text-lg font-extrabold text-ink-950">{{ t('dashboard.nextStepTitle') }}</h2>
-              <p class="mt-2 text-sm leading-7 text-ink-500">{{ t('dashboard.nextStepBody') }}</p>
-            </div>
-            <RouterLink
-              to="/requests"
-              class="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-700"
-            >
-              {{ t('dashboard.nextStepCta') }}
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 19l-5-7 5-7M5 12h9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </RouterLink>
-          </div>
-        </section>
-      </div>
-    </main>
-  </div>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </AppShell>
 </template>
