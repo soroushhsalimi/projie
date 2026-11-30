@@ -1,5 +1,4 @@
 import type { GuestStatus } from '@/api/types'
-import { i18n } from '@/app/i18n'
 
 export const GUEST_FILTERS = ['all', 'expected', 'checked_in', 'checked_out'] as const
 export type GuestFilter = (typeof GUEST_FILTERS)[number]
@@ -27,14 +26,6 @@ export function guestActions(status: GuestStatus): GuestAction[] {
 export function isWindowOrdered(from: string, until: string): boolean {
   if (!from || !until) return false
   return new Date(until).getTime() > new Date(from).getTime()
-}
-
-export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat(i18n.global.locale.value, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(value))
 }
 
 /** `<input type="datetime-local">` holds a local wall-clock value; the API takes UTC ISO. */

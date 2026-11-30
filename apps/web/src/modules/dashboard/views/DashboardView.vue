@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
 import BrandMark from '@/shared/components/BrandMark.vue'
-import { formatDate } from '@/app/i18n'
+import { formatDate } from '@/shared/datetime'
 import { useAuthStore } from '@/modules/auth/stores/auth'
 
 const { t } = useI18n()

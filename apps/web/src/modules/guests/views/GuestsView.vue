@@ -7,7 +7,6 @@ import type { GuestVisit } from '@/api/types'
 import { guestsApi } from '@/modules/guests/api'
 import {
   GUEST_FILTERS,
-  formatDateTime,
   guestActions,
   guestStatusClass,
   guestStatusKey,
@@ -17,6 +16,7 @@ import {
   type GuestFilter,
 } from '@/modules/guests/format'
 import BrandMark from '@/shared/components/BrandMark.vue'
+import { formatDateTime } from '@/shared/datetime'
 
 const { t } = useI18n()
 
@@ -374,7 +374,11 @@ onMounted(load)
               {{ formError }}
             </p>
 
-            <button type="submit" class="btn-primary mt-4 w-auto px-5 py-2.5" :disabled="saving || !canRegister">
+            <button
+              type="submit"
+              class="btn-primary mt-4 w-auto px-5 py-2.5"
+              :disabled="saving || !canRegister"
+            >
               {{ saving ? t('guests.saving') : t('guests.form.submit') }}
             </button>
           </form>

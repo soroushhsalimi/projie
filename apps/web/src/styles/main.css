@@ -12,6 +12,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    /* Keep focused or scrolled-to elements clear of the 4rem sticky page header. */
+    scroll-padding-top: 5rem;
   }
 
   body {

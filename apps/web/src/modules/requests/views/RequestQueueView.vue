@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { RequestSummary, ReviewAction } from '@/api/types'
-import { formatDate } from '@/app/i18n'
+import { formatDate } from '@/shared/datetime'
 import { requestsApi } from '@/modules/requests/api'
 import {
   REQUEST_FILTERS,

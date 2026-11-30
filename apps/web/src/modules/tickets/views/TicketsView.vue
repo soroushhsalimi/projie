@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { TicketDetail, TicketSummary } from '@/api/types'
-import { formatDate } from '@/app/i18n'
+import { formatDate } from '@/shared/datetime'
 import { useAuthStore } from '@/modules/auth/stores/auth'
 import { ticketsApi } from '@/modules/tickets/api'
 import {
