@@ -9,6 +9,7 @@ describe('app router', () => {
   it('resolves the auth routes', () => {
     expect(router.resolve('/login').name).toBe('login')
     expect(router.resolve('/register').name).toBe('register')
+    expect(router.resolve('/forgot-password').name).toBe('forgot-password')
     expect(router.resolve('/dashboard').name).toBe('dashboard')
   })
 
@@ -22,8 +23,8 @@ describe('app router', () => {
     expect(dashboard?.meta.requiresAuth).toBe(true)
   })
 
-  it('marks login and register as guest-only', () => {
-    for (const name of ['login', 'register']) {
+  it('marks login, register, and forgot-password as guest-only', () => {
+    for (const name of ['login', 'register', 'forgot-password']) {
       const route = router.getRoutes().find((item) => item.name === name)
       expect(route?.meta.guestOnly).toBe(true)
     }

@@ -2,8 +2,10 @@
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { signInWithPopup } from 'firebase/auth'
 
 import { ApiError } from '@/api/client'
+import { auth as firebaseAuth, googleAuthProvider } from '@/lib/firebase'
 import AlertBanner from '@/modules/auth/components/AlertBanner.vue'
 import AuthShell from '@/modules/auth/components/AuthShell.vue'
 import FormField from '@/modules/auth/components/FormField.vue'
@@ -43,6 +45,10 @@ function handleApiError(error: unknown): void {
       formError.value = t('auth.errors.invalid_credentials')
       return
     }
+    if (error.code === 'rate_limited') {
+      formError.value = error.message
+      return
+    }
     if (error.code === 'validation_error') {
       const fields: Record<string, string> = {}
       for (const field of Object.keys(error.fields)) {
@@ -53,7 +59,7 @@ function handleApiError(error: unknown): void {
       focusFirstError()
       return
     }
-    formError.value = t('auth.errors.unknown')
+    formError.value = error.message || t('auth.errors.unknown')
     return
   }
   formError.value = t('auth.errors.network')
@@ -74,6 +80,22 @@ async function submit(): Promise<void> {
     await router.push(redirectTarget.value)
   } catch (error) {
     handleApiError(error)
+  }
+}
+
+async function loginWithGoogle(): Promise<void> {
+  formError.value = ''
+  try {
+    const credential = await signInWithPopup(firebaseAuth, googleAuthProvider)
+    const idToken = await credential.user.getIdToken()
+    await auth.loginWithFirebase(idToken)
+    await router.push(redirectTarget.value)
+  } catch (error) {
+    if (error instanceof ApiError) {
+      handleApiError(error)
+      return
+    }
+    formError.value = 'ورود با حساب گوگل انجام نشد یا پنجره ورود بسته شد.'
   }
 }
 </script>
@@ -129,14 +151,12 @@ async function submit(): Promise<void> {
             </svg>
             {{ t('auth.secureNote') }}
           </p>
-          <button
-            type="button"
-            class="text-[0.7rem] font-medium text-ink-400 transition hover:text-teal-700"
-            :title="t('common.soon')"
-            aria-disabled="true"
+          <RouterLink
+            to="/forgot-password"
+            class="text-[0.7rem] font-medium text-teal-700 transition hover:text-teal-800"
           >
             {{ t('auth.forgot') }}
-          </button>
+          </RouterLink>
         </div>
 
         <button type="submit" class="btn-primary" :disabled="auth.submitting">
@@ -163,6 +183,39 @@ async function submit(): Promise<void> {
             <path d="M19 12H5M11 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-ink-200" />
+          <span class="mx-3 shrink-0 text-[0.7rem] text-ink-400">یا</span>
+          <div class="flex-grow border-t border-ink-200" />
+        </div>
+
+        <button
+          type="button"
+          class="flex w-full items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-800 transition hover:border-ink-300 hover:bg-ink-50 disabled:opacity-60"
+          :disabled="auth.submitting"
+          @click="loginWithGoogle"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.15 7.21 24 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.03 14.02A7.18 7.18 0 0 1 4.65 12c0-.7.13-1.39.38-2.02V6.84H1.03A12 12 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.85c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.04 2.85 1.03 6.84l4 3.14C6.01 7.04 8.76 4.85 12 4.85Z"
+            />
+          </svg>
+          <span>ورود با حساب گوگل</span>
+        </button>
       </form>
 
       <p class="mt-6 text-center text-sm text-ink-500">
@@ -172,15 +225,35 @@ async function submit(): Promise<void> {
 
       <div
         v-if="isDev"
-        class="mt-6 rounded-2xl border border-dashed border-ink-200 bg-sand-50/70 p-3.5"
+        class="mt-6 rounded-xl border border-ink-200 bg-sand-50/70 p-3.5"
       >
-        <div class="flex items-center justify-between gap-2">
-          <p class="text-[0.7rem] font-semibold text-ink-600">{{ t('auth.demo.title') }}</p>
-          <span class="rounded-full bg-ink-100 px-2 py-0.5 text-[0.6rem] text-ink-500">DEV</span>
+        <p class="text-xs font-semibold text-ink-700">{{ t('auth.demo.title') }}</p>
+        <div class="mt-2.5 space-y-1.5">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between rounded-lg border border-teal-200 bg-white px-3 py-2 text-start text-xs transition hover:border-teal-400 hover:bg-teal-50/50"
+            @click="form.email = 'admin@sara.ir'; form.password = 'Admin12345!'"
+          >
+            <span class="font-semibold text-teal-800">{{ t('dashboard.roles.admin') }}</span>
+            <span class="font-mono text-[0.7rem] text-ink-500" dir="ltr">admin@sara.ir / Admin12345!</span>
+          </button>
+          <button
+            type="button"
+            class="flex w-full items-center justify-between rounded-lg border border-ink-200 bg-white px-3 py-2 text-start text-xs transition hover:border-teal-300"
+            @click="form.email = 'manager@sara.ir'; form.password = 'Manager12345!'"
+          >
+            <span class="font-medium text-ink-700">{{ t('dashboard.roles.manager') }}</span>
+            <span class="font-mono text-[0.7rem] text-ink-500" dir="ltr">manager@sara.ir / Manager12345!</span>
+          </button>
+          <button
+            type="button"
+            class="flex w-full items-center justify-between rounded-lg border border-ink-200 bg-white px-3 py-2 text-start text-xs transition hover:border-teal-300"
+            @click="form.email = 'resident@sara.ir'; form.password = 'Resident12345!'"
+          >
+            <span class="font-medium text-ink-700">{{ t('dashboard.roles.user') }}</span>
+            <span class="font-mono text-[0.7rem] text-ink-500" dir="ltr">resident@sara.ir / Resident12345!</span>
+          </button>
         </div>
-        <p class="mt-1 font-mono text-[0.68rem] leading-5 text-ink-500" dir="ltr">
-          {{ t('auth.demo.hint') }}
-        </p>
       </div>
     </div>
   </AuthShell>

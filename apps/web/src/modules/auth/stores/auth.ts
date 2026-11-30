@@ -60,6 +60,17 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function loginWithFirebase(idToken: string): Promise<User> {
+    submitting.value = true
+    try {
+      const session = await authApi.loginWithFirebase(idToken)
+      adopt(session)
+      return session.user
+    } finally {
+      submitting.value = false
+    }
+  }
+
   async function register(payload: RegisterPayload): Promise<User> {
     submitting.value = true
     try {
@@ -98,6 +109,7 @@ export const useAuthStore = defineStore('auth', () => {
     displayName,
     ensureInitialized,
     login,
+    loginWithFirebase,
     register,
     logout,
     loadProfile,

@@ -14,6 +14,11 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
     allowedHosts: true,
+    hmr: false,
+    ws: false,
+    fs: {
+      allow: [fileURLToPath(new URL('../..', import.meta.url))],
+    },
     watch: {
       ignored: ['**/.*.tmpdir/**', '**/*.tmp', '**/.git/**'],
     },

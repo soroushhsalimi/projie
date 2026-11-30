@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "typecheck": "vue-tsc --noEmit",
     "gen:api": "openapi-typescript ../../apps/api/openapi.json -o src/api/schema.d.ts"
   },

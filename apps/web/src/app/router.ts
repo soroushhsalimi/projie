@@ -26,6 +26,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { guestOnly: true, title: 'ثبت‌نام' },
   },
   {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: () => import('@/modules/auth/views/ForgotPasswordView.vue'),
+    meta: { guestOnly: true, title: 'بازیابی رمز عبور' },
+  },
+  {
     path: '/dashboard',
     name: 'dashboard',
     component: () => import('@/modules/dashboard/views/DashboardView.vue'),

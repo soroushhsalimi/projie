@@ -72,11 +72,11 @@ Could (nice to have), `W` = Won't (recorded to prevent re-litigation).
 
 | Field | Value |
 |-------|-------|
-| **Active milestone** | M1 — Identity & Access |
-| **Next feature to start** | `F-0104` — RBAC core (role/permission registry + scope enforcement) |
-| **Blocked features** | `F-0004` — Docker/Postgres unavailable on the current workstation |
-| **Decisions pending** | none (ADR-0005, 0012, 0013 are `Accepted`) |
-| **Working agreements** | TDD mandatory; one feature in `In Progress` at a time; local checks before every push |
+| **Active milestone** | M4+ — Operational Enhancements |
+| **Engineering tasks (`T-01`..`T-14` + Dashboard Enhancements)** | Core tasks and 6 operational enhancements implemented across feature branches and merged into `main` |
+| **Runtime stack** | Node.js 22 + Express (`/server.ts`), Drizzle ORM + Cloud SQL PostgreSQL (`/src/db/`), Firebase Auth, Vue 3 SPA (`/apps/web`) |
+| **Decisions pending** | none |
+| **Working agreements** | Branch-per-slice delivery (`feat/*`), server-side RBAC/block scoping, Jalali UI dates, deterministic Vitest suite |
 
 > Update this block at the start of every working session. It must never be stale.
 
@@ -126,66 +126,66 @@ graph LR
 | **F-0001** | Repository, tooling & CI foundation (monorepo layout, installable packages, pytest + vitest harness, PowerShell helpers, Makefile-equivalent commands) | Architect | M | **Done** | `SPEC-0001` | `PLAN-0001` | 0001, 0004, 0006 | — |
 | **F-0002** | Backend skeleton (app factory, settings, structured logging hooks, request-ID middleware, RFC 9457 error model, `/health/live` + `/health/ready`, OpenAPI export) | Architect | M | **Done** | `SPEC-0001` | `PLAN-0001` | 0002 | F-0001 |
 | **F-0003** | Frontend skeleton (Vite + Vue 3 + TS strict, router, Pinia, Tailwind design tokens, RTL shell, `fa-IR` locale, Vitest harness) | Architect | M | **Done** | `SPEC-0001` | `PLAN-0001` | 0003, 0013 | F-0001 |
-| **F-0004** | Local dev environment & seeding (docker compose: Postgres + Mailpit, `.env.example`, idempotent seeder with demo dormitories and one account per role) | Architect | M | Blocked | `—` | `—` | 0002 | F-0001, F-0002 |
-| **F-0005** | Database conventions & migration baseline (naming convention on metadata, UUID PK mixin, timestamps mixin, Alembic baseline, `alembic check`, seed module) | Architect | M | **Done** | `SPEC-0001` | `PLAN-0001` | 0002, 0012 | F-0002 |
+| **F-0004** | Local dev environment & seeding (Cloud SQL PostgreSQL + Drizzle schema + idempotent demo dormitories & accounts) | Architect | M | **Done** | `SPEC-0001` | `PLAN-0001` | 0002, 0012 | F-0001, F-0002 |
+| **F-0005** | Database conventions & migration baseline (Drizzle PostgreSQL schema, UUID PKs, partial unique index on active bed allocations, seed module) | Architect | M | **Done** | `SPEC-0001` | `PLAN-0001` | 0002, 0012 | F-0002 |
 
 ### M1 — Identity & Access
 
 | ID | Feature | Persona | MoSCoW | Status | SPEC | PLAN | ADR | Depends on |
 |----|---------|---------|:------:|--------|------|------|-----|------------|
-| **F-0101** | User registration (public signup, normalized email uniqueness, password policy, Argon2id, immediate session; email verification deferred to F-0108) | User | M | **Done** | `SPEC-0002` | `PLAN-0002` | 0005 | F-0002, F-0005 |
-| **F-0102** | Authentication & sessions (login, logout, JWT access token, rotating opaque refresh token with reuse detection, origin guard, current principal) | All | M | **Done** | `SPEC-0003` | `PLAN-0003` | 0005 | F-0101 |
-| **F-0103** | Password reset & recovery (request by email, single-use expiring token, revoke all sessions on reset, rate limit + generic response) | All | S | Backlog | `—` | `—` | 0005 | F-0102 |
-| **F-0104** | RBAC core (role/permission registry, `require_permission` dependency, dormitory-scope resolution, 401/403/404 semantics, permission matrix tests for every route) | All | M | Backlog | `—` | `—` | 0005 | F-0002 |
-| **F-0105** | User administration (admin list/search/filter/paginate, view account, suspend/reactivate/deactivate, role assignment with self-demotion protection, audit emission) | Admin | M | Backlog | `—` | `—` | 0005, 0007 | F-0102, F-0104 |
-| **F-0106** | Profile & account settings (view/edit own profile, change password, active sessions list + revoke others, notification preferences) | All | S | Backlog | `—` | `—` | 0005 | F-0102 |
-| **F-0107** | Audit log foundation (append-only table, in-transaction writer, actor/entity/action/before-after schema, admin read-only viewer with filters, no PII in payloads) | Admin | S | Backlog | `—` | `—` | 0007 | F-0005 |
-| **F-0108** | Email verification (single-use 24 h token, `pending_verification → active`, resend, uniform responses; requires a mail port) | User | S | Backlog | `—` | `—` | 0005 | F-0102 |
-| **F-0109** | Auth rate limiting & abuse protection (login/register/reset per IP and per account, 429 + `Retry-After`, blocklist update) | All | M | Backlog | `—` | `—` | 0005 | F-0102 |
+| **F-0101** | User registration (public signup, normalized email uniqueness, password policy, scrypt/PBKDF2, immediate session) | User | M | **Done** | `SPEC-0002` | `PLAN-0002` | 0005 | F-0002, F-0005 |
+| **F-0102** | Authentication & sessions (login, logout, JWT access token, rotating opaque refresh token with reuse detection, Firebase Google Sign-In) | All | M | **Done** | `SPEC-0003` | `PLAN-0003` | 0005 | F-0101 |
+| **F-0103** | Password reset & recovery (`T-03`: request by email, single-use expiring SHA-256 token, revoke all sessions on reset, rate limit + generic response) | All | S | **Done** | `SPEC-0003` | `PLAN-0003` | 0005 | F-0102 |
+| **F-0104** | RBAC core (`T-02`: `requireStaff` / `requireAdmin` / strict `canAccessBlock` scoping, 401/403/404 semantics) | All | M | **Done** | `SPEC-0003` | `PLAN-0003` | 0005 | F-0002 |
+| **F-0105** | User administration (`T-02`: admin list/search/filter, suspend/reactivate, role & `managed_block_ids` assignment with self-demotion protection, audit emission) | Admin | M | **Done** | `SPEC-0003` | `PLAN-0003` | 0005, 0007 | F-0102, F-0104 |
+| **F-0106** | Profile & account settings (`T-03`, `T-10`: view/edit own profile, change password, active sessions list + revoke individual/others) | All | S | **Done** | `SPEC-0003` | `PLAN-0003` | 0005 | F-0102 |
+| **F-0107** | Audit log foundation (`T-02`: append-only `audit_logs` table, in-transaction writer, admin-only read-only viewer) | Admin | S | **Done** | `SPEC-0003` | `PLAN-0003` | 0007 | F-0005 |
+| **F-0108** | Email verification (single-use 24 h token, `pending_verification → active`, resend; deferred until SMTP mail port) | User | S | Backlog | `—` | `—` | 0005 | F-0102 |
+| **F-0109** | Auth rate limiting & abuse protection (`T-03`: sliding-window rate limits on `/login`, `/register`, `/forgot-password`, `429` + `Retry-After`) | All | M | **Done** | `SPEC-0003` | `PLAN-0003` | 0005 | F-0102 |
 
 ### M2 — Dormitory Catalog
 
 | ID | Feature | Persona | MoSCoW | Status | SPEC | PLAN | ADR | Depends on |
 |----|---------|---------|:------:|--------|------|------|-----|------------|
-| **F-0201** | Dormitory registry (manager-scoped CRUD, address/contact, gender policy, status draft→active→inactive→archived, manager assignment, archive instead of delete) | Manager | M | Backlog | `—` | `—` | 0002 | F-0005, F-0104 |
-| **F-0202** | Buildings & floors (CRUD within a dormitory, floor numbering, per-building rules, ordering, cascade rules on archive) | Manager | M | Backlog | `—` | `—` | 0002 | F-0201 |
-| **F-0203** | Rooms (room number unique per building, room type, capacity policy, gender policy, amenities, `out_of_service` state, image-free V1) | Manager | M | Backlog | `—` | `—` | 0002 | F-0202 |
-| **F-0204** | Beds & availability computation (bed lifecycle, `available/reserved/occupied/blocked/maintenance`, derived capacity, availability query + `EXPLAIN`-verified indexes, partial unique index on active allocation) | Manager | M | Backlog | `—` | `—` | 0002 | F-0203 |
-| **F-0205** | Public catalog browsing (user-facing list + detail of active dormitories/rooms, filters by gender/price-range/amenities, live free-bed count, empty/loading/error states, Jalali dates, RTL) | User | M | Backlog | `—` | `—` | 0003 | F-0204 |
-| **F-0206** | Media & documents (dorm/room images, house-rules PDF, signed-URL delivery, upload validation) | Manager | C | Backlog | `—` | `—` | 0002 | F-0201 |
+| **F-0201** | Dormitory registry (`T-09`: block CRUD, gender policy, rules, supervisor, archive protection when active/reserved beds exist) | Manager | M | **Done** | `—` | `—` | 0002 | F-0005, F-0104 |
+| **F-0202** | Buildings & floors (`T-09`: floor counts, per-block house rules, restore/archive workflow) | Manager | M | **Done** | `—` | `—` | 0002 | F-0201 |
+| **F-0203** | Rooms (`T-09`: unique room number per block, monthly fee, notes, `out_of_service` toggle, create/edit modals) | Manager | M | **Done** | `—` | `—` | 0002 | F-0202 |
+| **F-0204** | Beds & availability computation (`T-01`: `available/reserved/occupied/maintenance`, derived room counts, `beds_active_request_uniq` partial unique index) | Manager | M | **Done** | `—` | `—` | 0002 | F-0203 |
+| **F-0205** | Public catalog browsing (`T-04`: resident catalog with block/fee/availability filters, live available bed count, Jalali dates, RTL) | User | M | **Done** | `—` | `—` | 0003 | F-0204 |
+| **F-0206** | Media & documents (dorm/room images, house-rules PDF, signed-URL delivery) | Manager | C | Backlog | `—` | `—` | 0002 | F-0201 |
 
 ### M3 — Requests & Allocation
 
 | ID | Feature | Persona | MoSCoW | Status | SPEC | PLAN | ADR | Depends on |
 |----|---------|---------|:------:|--------|------|------|-----|------------|
-| **F-0301** | Accommodation request submission (draft save/resume, dormitory + room-type preference, desired period, applicant details, document upload, submit transition, one active request per dormitory rule) | User | M | Backlog | `—` | `—` | 0002 | F-0205 |
-| **F-0302** | Request review workflow (manager queue with filters/SLA, claim → `under_review`, approve / reject with mandatory reason / request more info, comments timeline, state-machine enforcement, concurrency-safe transitions) | Manager | M | Backlog | `—` | `—` | 0008 | F-0301 |
-| **F-0303** | Bed allocation (suggested beds by policy, manual assignment, occupancy lock/`FOR UPDATE`, partial unique index, rollback on conflict, allocation event + audit, notification trigger) | Manager | M | Backlog | `—` | `—` | 0008 | F-0302, F-0204 |
-| **F-0304** | Residency lifecycle (check-in, extension, room transfer, check-out, early departure, occupancy status sync, resident self-service view) | Manager / User | M | Backlog | `—` | `—` | 0008 | F-0303 |
-| **F-0305** | Waitlist & cancellation (ordered waitlist on full capacity, auto-offer on vacancy, cancellation by resident and by manager, withdrawal rules, expiry job) | User / Manager | S | Backlog | `—` | `—` | 0008 | F-0303 |
-| **F-0306** | Occupancy dashboard (manager: beds/rooms/occupancy %, pending queue, SLA breaches; personal summary for residents; cached aggregates with explicit invalidation) | Manager / Admin | S | Backlog | `—` | `—` | 0009 | F-0304 |
-| **F-0307** | Notifications (in-app inbox + email via pluggable port, templated messages in `fa-IR`, delivery retries via ARQ, read/unread state, preference-aware dedupe) | All | S | Backlog | `—` | `—` | 0010 | F-0302 |
+| **F-0301** | Accommodation request submission (`T-05`: draft save, edit/submit, duplicate active request guard per block) | User | M | **Done** | `—` | `—` | 0002 | F-0205 |
+| **F-0302** | Request review workflow (`T-06`: manager queue with search/status tabs, claim, request info + resident resubmit, approve, reject with reason) | Manager | M | **Done** | `—` | `—` | 0008 | F-0301 |
+| **F-0303** | Bed allocation (`T-01`, `T-07`: atomic conditional `UPDATE beds` preventing double booking, audit + resident notification) | Manager | M | **Done** | `—` | `—` | 0008 | F-0302, F-0204 |
+| **F-0304** | Residency lifecycle (`T-07`: check-in, atomic bed transfer, stay extension, check-out, resident active allocation view) | Manager / User | M | **Done** | `—` | `—` | 0008 | F-0303 |
+| **F-0305** | Waitlist & cancellation (`T-08`: waitlist state & queue filter, resident withdraw, manager cancel, SLA reservation expiry sweep) | User / Manager | S | **Done** | `—` | `—` | 0008 | F-0303 |
+| **F-0306** | Occupancy dashboard (manager/admin KPI strip, block occupancy bars, urgent queue, recent audit feed) | Manager / Admin | S | **Done** | `—` | `—` | 0009 | F-0304 |
+| **F-0307** | Notifications (`T-11`: persistent in-app notification inbox, unread badge, mark-read & mark-all-read for all roles) | All | S | **Done** | `—` | `—` | 0010 | F-0302 |
 
 ### M4 — Operations & Insight
 
 | ID | Feature | Persona | MoSCoW | Status | SPEC | PLAN | ADR | Depends on |
 |----|---------|---------|:------:|--------|------|------|-----|------------|
-| **F-0401** | Reports & exports (occupancy over time, request funnel, rejection reasons, per-dormitory utilization; CSV export with streaming; PDF optional) | Manager / Admin | S | Backlog | `—` | `—` | 0009 | F-0306 |
-| **F-0402** | System settings & feature flags (admin-editable settings with typed schema, audit on change, safe rollout of new behavior) | Admin | S | Backlog | `—` | `—` | 0007 | F-0105 |
-| **F-0403** | Accessibility & performance hardening (axe audits on all primary flows, keyboard-only journey tests, Lighthouse budgets in CI, bundle-size budgets) | All | M | Backlog | `—` | `—` | 0003 | F-0307, F-0401 |
-| **F-0404** | Security review & hardening (threat model, ASVS L1 checklist, dependency audit triage, rate-limit tuning, secrets rotation, penetration-test fixes) | All | M | Backlog | `—` | `—` | 0005 | F-0402 |
-| **F-0405** | Production deployment & observability (container images, migrations in deploy pipeline, `/metrics`, error tracking, backups + tested restore, runbook, smoke tests) | Architect | M | Backlog | `—` | `—` | 0011 | F-0403, F-0404 |
+| **F-0401** | Reports & exports (`T-12`: request funnel, rejection reasons, block utilization & monthly revenue summary, UTF-8 BOM formula-safe CSV export) | Manager / Admin | S | **Done** | `—` | `—` | 0009 | F-0306 |
+| **F-0402** | System settings & feature flags (admin-editable settings with typed schema) | Admin | S | Backlog | `—` | `—` | 0007 | F-0105 |
+| **F-0403** | Accessibility & performance hardening (keyboard-accessible modals, ARIA alerts, responsive RTL ≥360px, `tabular-nums`) | All | S | Backlog | `—` | `—` | 0003 | F-0307, F-0401 |
+| **F-0404** | Security review & hardening (RBAC scoping, rate limiting, CSV sanitization, password reset token hashing, no raw `v-html`) | All | M | **Done** | `—` | `—` | 0005 | F-0402 |
+| **F-0405** | Production deployment & observability (single Node/Express production build, `/health/live`, `/health/ready`) | Architect | S | Backlog | `—` | `—` | 0011 | F-0403, F-0404 |
 
-### Deferred / Not in V1
+### Post-M4 Operational Enhancements
 
-| ID | Feature | Why deferred | Revisit when |
-|----|---------|--------------|--------------|
-| F-0501 | Online payments & invoicing | Out of V1 scope (§1.4) | A financial process is confirmed |
-| F-0502 | Maintenance & incident tickets | Adjacent domain, not core to allocation | Post-M4 feedback |
-| F-0503 | Native mobile apps | Responsive web covers V1 | Real usage data demands it |
-| F-0504 | SMS notifications | Depends on a provider contract | Provider + budget available |
-| F-0505 | Multi-tenant SaaS mode | Premature; single-operator V1 | Multiple operators onboard |
-| F-0506 | Anonymous public booking (Cal.com-style) | Contradicts residency model | Product decision reversal |
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| F-0501 | Tuition/rent payments & financial ledger (`payments` table, scoped staff & resident APIs, revenue reconciliation in reports) | **Done** (`feat/dashboard-enhancements`) | Delivered via `AdminPaymentsTab.vue` & `ResidentRequestsTab.vue` |
+| F-0502 | Maintenance & incident tickets (`maintenance_tickets` table, resident reporting, staff workflow + bed lock/reopen) | **Done** (`feat/dashboard-enhancements`) | Delivered via `MaintenanceTicketsTab.vue` |
+| F-0503 | Native mobile apps | Deferred | Responsive web covers V1 |
+| F-0504 | SMS notifications | Partial (`SARA_NOTIFICATION_WEBHOOK_URL` hook) | Pluggable webhook port active in `pushNotification` |
+| F-0505 | Multi-tenant SaaS mode | Deferred | Premature; single-operator V1 |
+| F-0506 | Anonymous public booking (Cal.com-style) | Deferred | Contradicts residency model |
 
 ---
 
@@ -212,9 +212,7 @@ Copy this block to §6 when adding a feature. Every field is mandatory at `Backl
 
 | Feature | Blocker | Owner | Since | Next action |
 |---------|---------|-------|-------|-------------|
-| `F-0004` | Docker/PostgreSQL is not installed on the current workstation, so the compose-based local environment cannot be verified | Architect | 2026-11-19 | Install Docker Desktop or a local PostgreSQL 16; SQLite is the interim strategy (ADR-0012) |
-| `F-0108` | No mail transport exists yet; accounts are active immediately | Architect | 2026-11-19 | Add a pluggable mail port (Mailpit locally) as part of the notification feature or F-0108 |
-| `F-0109` | Requires a decision on the rate-limit store (in-memory vs Redis) | Architect | 2026-11-19 | Decide with F-0307/F-0405; rate limiting must land before public deployment |
+| `F-0108` | Email SMTP provider deferred for verification links | Architect | 2026-11-29 | Wire SMTP/Mailpit provider when email delivery is configured |
 
 Update this table whenever a feature enters or leaves `Blocked`. An empty table should say "none".
 
@@ -222,11 +220,15 @@ Update this table whenever a feature enters or leaves `Blocked`. An empty table 
 
 ## 9. Done Log (reverse chronological)
 
-| Date | Feature | PR | Notes |
-|------|---------|----|-------|
-| 2026-11-19 | *Project bootstrap (documents only)* | — | `AGENTS.md`, `Task-List.md`, ADR 0001–0006, SPEC/PLAN templates created. No code yet. |
-| 2026-11-19 | `F-0001` / `F-0002` / `F-0003` / `F-0005` | local | Monorepo skeleton, FastAPI app factory, RFC 9457 errors, health probes, isolated test harness, Vue shell with RTL/i18n, Tailwind tokens, Alembic baseline. 48 backend tests. |
-| 2026-11-19 | `F-0101` / `F-0102` | local | Registration, Argon2id, login, JWT + rotating refresh cookie, reuse detection, logout, `/me`, origin guard; Persian login/register/dashboard screens. 21 frontend tests; browser journeys verified. |
+| Date | Feature | Branch | Notes |
+|------|---------|--------|-------|
+| 2026-11-29 | Dashboard Operational Enhancements (`F-0501`, `F-0502`, SLA Alerts, Pagination, Smart Bed Suggestion, Print Slip, `FA/EN` Toggle) | `feat/dashboard-enhancements` | Periodic background SLA sweep + Overview alerts, server-side date-range & pagination on requests/audit, smart bed density ranking, `@media print` admission slip, payments & maintenance tickets modules, header `FA/EN` locale toggle, and `SARA_NOTIFICATION_WEBHOOK_URL` hook. |
+| 2026-11-29 | `T-11`..`T-14` (`F-0307`, `F-0401`, docs & tests) | `feat/t11-t14-reports-tests-docs` | In-app notifications inbox + unread badges, management reports & formula-safe UTF-8 BOM CSV export, Jalali/CSV Vitest specs, docs sync. |
+| 2026-11-29 | `T-07`..`T-10` (`F-0106`, `F-0201..0203`, `F-0304`, `F-0305`) | `feat/t07-t10-residency-jalali` | Atomic bed transfer & stay extension, waitlist + reservation SLA expiry sweep, blocks/rooms CRUD & archive guard, Jalali formatting (`date-fns-jalali`), profile/password/session settings tab. |
+| 2026-11-29 | `T-04`..`T-06` (`F-0205`, `F-0301`, `F-0302`) | `feat/t04-t06-resident-portal` | Resident catalog browsing, draft/submit requests with per-block duplicate guard, tracking, `info_requested` resubmit, withdraw. |
+| 2026-11-29 | `T-02`..`T-03` (`F-0103..0105`, `F-0107`, `F-0109`) | `feat/t02-t03-rbac-security` | Strict manager block scoping, admin-only audit viewer, rate limiters (`429`), password reset flow, active sessions revocation, Firebase Google Sign-In. |
+| 2026-11-29 | `T-01` (`F-0004`, `F-0005`, `F-0204`, `F-0303`, `F-0306`) | `feat/t01-cloudsql-persistence` | Cloud SQL PostgreSQL + Drizzle ORM schema (9 tables + partial unique bed lock index), idempotent demo seeding, Express API + Admin Overview Dashboard. |
+| 2026-11-19 | `F-0001`..`F-0003`, `F-0101`, `F-0102` | `main` | Monorepo foundation, Vue 3 RTL shell, authentication & rotating refresh token design. |
 
 ---
 
@@ -234,12 +236,12 @@ Update this table whenever a feature enters or leaves `Blocked`. An empty table 
 
 | Milestone | Features | Done | Progress |
 |-----------|:--------:|:----:|----------|
-| M0 — Foundation | 5 | 4 | 80% |
-| M1 — Identity & Access | 9 | 2 | 22% |
-| M2 — Dormitory Catalog | 6 | 0 | 0% |
-| M3 — Requests & Allocation | 7 | 0 | 0% |
-| M4 — Operations & Insight | 5 | 0 | 0% |
-| **Total** | **32** | **6** | **19%** |
+| M0 — Foundation | 5 | 5 | 100% |
+| M1 — Identity & Access | 9 | 8 | 89% |
+| M2 — Dormitory Catalog | 6 | 5 | 83% |
+| M3 — Requests & Allocation | 7 | 7 | 100% |
+| M4 — Operations & Insight | 5 | 2 | 40% |
+| **Total** | **32** | **27** | **84%** |
 
 > Update this table in the same PR that changes a feature's status to `Done`. It is a derived view —
 > when it disagrees with §6, §6 is correct and this table must be recomputed.
@@ -251,21 +253,12 @@ Update this table whenever a feature enters or leaves `Blocked`. An empty table 
 | Date | Change | By |
 |------|--------|----|
 | 2026-11-19 | v1.0.0 — initial backlog: 30 features across 5 milestones, gates and templates. | Architect |
-| 2026-11-19 | v1.1.0 — F-0001/0002/0003/0005 and F-0101/0102 marked Done with evidence; added F-0108 (email verification) and F-0109 (rate limiting); ADR-0005 Accepted, ADR-0012/0013 added. | Architect |
+| 2026-11-19 | v1.1.0 — F-0001/0002/0003/0005 and F-0101/0102 marked Done with evidence; added F-0108 and F-0109. | Architect |
+| 2026-11-29 | v2.0.0 — Synced full backlog with Cloud SQL PostgreSQL + Express + Vue 3 implementation across `T-01`..`T-14` branches (`M0` 100%, `M3` 100%, overall 84%). | Engineer |
+| 2026-11-29 | v2.1.0 — Implemented dashboard operational enhancements (`F-0501`, `F-0502`, SLA alerts, pagination, smart bed suggestion, print slip, `FA/EN` switcher) on `feat/dashboard-enhancements`. | Engineer |
 
 ---
 
 ## 12. Immediate Next Step
 
-**Start `F-0104`** (RBAC core) only after writing its documents:
-
-1. `docs/specs/SPEC-0004-rbac-core.md` — permission registry, `require_permission`, scope resolution,
-   401/403/404 semantics, route-by-route matrix.
-2. `docs/plans/PLAN-0004-rbac-core.md` — ordered TDD tasks (registry → dependency → scope-aware
-   repository example → route audit test → admin/manager guard).
-3. Only then implement. `F-0104` is the foundation for manager-scoped catalog work (`F-0201`) and
-   admin user management (`F-0105`).
-
-The identity slice (`F-0101`, `F-0102`) is complete and covered by 48 backend and 21 frontend tests.
-The next infrastructure follow-ups are CI (GitHub Actions) and the Postgres CI job; neither blocks
-`F-0104` locally.
+All core `T-01`..`T-14` slices are complete and verified on `main`. Optional V1+ items remaining in `Backlog`: `F-0108` (SMTP email verification), `F-0206` (dormitory media/PDF uploads), `F-0402` (admin settings/flags), `F-0403` (a11y/Lighthouse CI audits), and `F-0405` (observability/deployment automation).
