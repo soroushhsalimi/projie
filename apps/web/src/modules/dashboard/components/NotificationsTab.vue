@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { NotificationItem } from '@/api/types'
 import { formatDateTime, formatNumber } from '@/app/i18n'
 import { notificationsApi } from '@/modules/dashboard/notificationsApi'
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   (e: 'updated', unreadCount: number): void
@@ -22,24 +25,20 @@ const filteredItems = computed(() =>
   filter.value === 'unread' ? items.value.filter((item) => !item.is_read) : items.value,
 )
 
-const TYPE_STYLE: Record<NotificationItem['type'], { label: string; border: string; badge: string }> = {
+const TYPE_STYLE: Record<NotificationItem['type'], { border: string; badge: string }> = {
   success: {
-    label: 'تأیید و موفقیت',
     border: 'border-s-4 border-s-emerald-600',
     badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   },
   warning: {
-    label: 'نیاز به پیگیری',
     border: 'border-s-4 border-s-amber-500',
     badge: 'bg-amber-50 text-amber-800 border-amber-200',
   },
   error: {
-    label: 'هشدار / رد',
     border: 'border-s-4 border-s-red-600',
     badge: 'bg-red-50 text-red-700 border-red-200',
   },
   info: {
-    label: 'اطلاع‌رسانی',
     border: 'border-s-4 border-s-teal-600',
     badge: 'bg-teal-50 text-teal-800 border-teal-200',
   },
@@ -54,7 +53,7 @@ async function load(): Promise<void> {
     unreadCount.value = res.unread_count
     emit('updated', res.unread_count)
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت اعلان‌ها انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('notifications.fetchError')
   } finally {
     loading.value = false
   }
@@ -70,7 +69,7 @@ async function markRead(item: NotificationItem): Promise<void> {
     unreadCount.value = items.value.filter((n) => !n.is_read).length
     emit('updated', unreadCount.value)
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'به‌روزرسانی اعلان انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('notifications.updateError')
   } finally {
     busyId.value = null
   }
@@ -86,7 +85,7 @@ async function markAllRead(): Promise<void> {
     unreadCount.value = 0
     emit('updated', 0)
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'به‌روزرسانی اعلان‌ها انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('notifications.updateAllError')
   } finally {
     markingAll.value = false
   }
@@ -101,9 +100,13 @@ onMounted(() => {
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-ink-200/80 bg-white px-5 py-4">
       <div>
-        <h2 class="text-sm font-bold text-ink-950">صندوق پیام و اعلان‌های سامانه</h2>
+        <h2 class="text-sm font-bold text-ink-950">{{ t('notifications.title') }}</h2>
         <p class="mt-0.5 text-xs text-ink-500 tabular-nums">
-          {{ unreadCount > 0 ? `${formatNumber(unreadCount)} اعلان خوانده‌نشده دارید` : 'همه اعلان‌ها مطالعه شده‌اند' }}
+          {{
+            unreadCount > 0
+              ? t('notifications.unreadCount', { count: formatNumber(unreadCount) })
+              : t('notifications.allReadSubtitle')
+          }}
         </p>
       </div>
 
@@ -115,7 +118,7 @@ onMounted(() => {
             :class="filter === 'all' ? 'bg-white text-ink-950 shadow-sm' : 'text-ink-600 hover:text-ink-900'"
             @click="filter = 'all'"
           >
-            همه
+            {{ t('notifications.filterAll') }}
           </button>
           <button
             type="button"
@@ -123,7 +126,7 @@ onMounted(() => {
             :class="filter === 'unread' ? 'bg-white text-ink-950 shadow-sm' : 'text-ink-600 hover:text-ink-900'"
             @click="filter = 'unread'"
           >
-            خوانده‌نشده
+            {{ t('notifications.filterUnread') }}
           </button>
         </div>
 
@@ -133,7 +136,7 @@ onMounted(() => {
           :disabled="loading"
           @click="load"
         >
-          بروزرسانی
+          {{ t('common.refresh') }}
         </button>
 
         <button
@@ -142,7 +145,7 @@ onMounted(() => {
           :disabled="markingAll || unreadCount === 0"
           @click="markAllRead"
         >
-          {{ markingAll ? 'در حال ثبت…' : 'خواندن همه اعلان‌ها' }}
+          {{ markingAll ? t('notifications.markingAll') : t('notifications.markAllRead') }}
         </button>
       </div>
     </div>
@@ -166,9 +169,9 @@ onMounted(() => {
       v-else-if="filteredItems.length === 0"
       class="rounded-xl border border-ink-200/80 bg-white px-6 py-12 text-center"
     >
-      <p class="text-sm font-semibold text-ink-800">اعلانی برای نمایش وجود ندارد</p>
+      <p class="text-sm font-semibold text-ink-800">{{ t('notifications.emptyTitle') }}</p>
       <p class="mt-1 text-xs text-ink-500">
-        {{ filter === 'unread' ? 'اعلان خوانده‌نشده‌ای باقی نمانده است.' : 'تغییرات درخواست اسکان و اطلاع‌رسانی‌ها در اینجا ثبت می‌شوند.' }}
+        {{ filter === 'unread' ? t('notifications.emptyUnread') : t('notifications.emptyAll') }}
       </p>
     </div>
 
@@ -189,13 +192,13 @@ onMounted(() => {
                 class="inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium"
                 :class="TYPE_STYLE[item.type].badge"
               >
-                {{ TYPE_STYLE[item.type].label }}
+                {{ t(`notifications.types.${item.type}`) }}
               </span>
               <h3 class="text-sm font-bold text-ink-950">{{ item.title }}</h3>
               <span
                 v-if="!item.is_read"
                 class="inline-block h-2 w-2 rounded-full bg-teal-600"
-                title="خوانده‌نشده"
+                :title="t('notifications.unreadDotTitle')"
               />
             </div>
             <p class="text-sm leading-6 text-ink-700">{{ item.body }}</p>
@@ -209,7 +212,7 @@ onMounted(() => {
             :disabled="busyId === item.id"
             @click="markRead(item)"
           >
-            {{ busyId === item.id ? 'در حال ثبت…' : 'علامت‌گذاری خوانده‌شده' }}
+            {{ busyId === item.id ? t('notifications.marking') : t('notifications.markRead') }}
           </button>
         </div>
       </article>

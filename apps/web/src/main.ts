@@ -2,11 +2,11 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
 import App from '@/App.vue'
-import { i18n, applyDocumentLocale, DEFAULT_LOCALE } from '@/app/i18n'
+import { i18n, applyDocumentLocale, type SupportedLocale } from '@/app/i18n'
 import { router } from '@/app/router'
 import '@/styles/main.css'
 
-applyDocumentLocale(DEFAULT_LOCALE)
+applyDocumentLocale(i18n.global.locale.value as SupportedLocale)
 
 const app = createApp(App)
 

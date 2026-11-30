@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import { formatDate } from '@/app/i18n'
 import type { AdminUserRow, DormBlock, Role } from '@/api/types'
 import { adminApi } from '@/modules/dashboard/api'
 import { useAuthStore } from '@/modules/auth/stores/auth'
+
+const { t, locale } = useI18n()
 
 const emit = defineEmits<{
   (e: 'changed'): void
@@ -26,18 +29,12 @@ const savingScope = ref(false)
 
 const isAdmin = computed(() => auth.user?.role === 'admin')
 
-const ROLE_TABS = [
-  { key: 'all', label: 'همه حساب‌ها' },
-  { key: 'user', label: 'ساکنان' },
-  { key: 'manager', label: 'مدیران خوابگاه' },
-  { key: 'admin', label: 'مدیران سامانه' },
-]
-
-const ROLE_LABELS: Record<Role, string> = {
-  admin: 'مدیر سامانه',
-  manager: 'مدیر خوابگاه',
-  user: 'ساکن',
-}
+const ROLE_TABS = computed(() => [
+  { key: 'all', label: t('adminResidents.allAccounts') },
+  { key: 'user', label: t('adminResidents.residents') },
+  { key: 'manager', label: t('adminResidents.managers') },
+  { key: 'admin', label: t('adminResidents.admins') },
+])
 
 const blockNameById = computed(() => {
   const map = new Map<string, string>()
@@ -69,7 +66,7 @@ async function loadUsers(): Promise<void> {
     users.value = usersRes.items
     blocks.value = roomsRes.blocks
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت فهرست کاربران با خطا مواجه شد.'
+    error.value = err instanceof ApiError ? err.message : t('adminResidents.fetchError')
   } finally {
     loading.value = false
   }
@@ -84,7 +81,7 @@ async function changeRole(user: AdminUserRow, nextRole: Role): Promise<void> {
     await loadUsers()
     emit('changed')
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'تغییر نقش انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('adminResidents.roleError')
   } finally {
     busyUserId.value = null
   }
@@ -99,7 +96,7 @@ async function toggleStatus(user: AdminUserRow): Promise<void> {
     await loadUsers()
     emit('changed')
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'تغییر وضعیت حساب انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('adminResidents.statusError')
   } finally {
     busyUserId.value = null
   }
@@ -130,7 +127,7 @@ async function saveScope(): Promise<void> {
     await loadUsers()
     emit('changed')
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'ذخیره محدوده بلوک‌ها انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('adminResidents.scopeError')
   } finally {
     savingScope.value = false
   }
@@ -158,7 +155,7 @@ void loadUsers()
       <input
         v-model="searchQuery"
         type="search"
-        placeholder="جستجوی نام، ایمیل، تلفن یا اتاق…"
+        :placeholder="t('adminResidents.searchPlaceholder')"
         class="w-full sm:w-64 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 placeholder:text-ink-400 focus:border-teal-500 focus:outline-none"
       />
     </div>
@@ -177,20 +174,20 @@ void loadUsers()
       </div>
 
       <div v-else-if="filteredUsers.length === 0" class="px-6 py-12 text-center">
-        <p class="text-sm font-semibold text-ink-800">کاربری مطابق جستجو یافت نشد</p>
+        <p class="text-sm font-semibold text-ink-800">{{ t('adminResidents.empty') }}</p>
       </div>
 
       <div v-else class="overflow-x-auto">
         <table class="w-full text-start text-sm">
           <thead>
             <tr class="border-b border-ink-200/80 bg-ink-50/70 text-xs font-medium text-ink-500">
-              <th class="px-4 py-3 text-start font-medium">نام و ایمیل</th>
-              <th class="px-4 py-3 text-start font-medium">تلفن</th>
-              <th class="px-4 py-3 text-start font-medium">محل اسکان</th>
-              <th class="px-4 py-3 text-start font-medium">نقش و محدوده</th>
-              <th class="px-4 py-3 text-start font-medium">وضعیت حساب</th>
-              <th class="px-4 py-3 text-start font-medium">عضویت</th>
-              <th v-if="isAdmin" class="px-4 py-3 text-end font-medium">تنظیمات دسترسی</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminResidents.colUser') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminResidents.colPhone') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminResidents.colAllocation') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminResidents.colRoleScope') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminResidents.colStatus') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminResidents.colJoined') }}</th>
+              <th v-if="isAdmin" class="px-4 py-3 text-end font-medium">{{ t('adminResidents.colAccess') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-ink-100">
@@ -210,22 +207,24 @@ void loadUsers()
                 <span v-if="user.allocation_label" class="font-semibold text-teal-800 tabular-nums">
                   {{ user.allocation_label }}
                 </span>
-                <span v-else class="text-ink-400">بدون تخت فعال</span>
+                <span v-else class="text-ink-400">{{ t('adminResidents.noActiveBed') }}</span>
               </td>
               <td class="px-4 py-3 text-xs font-medium text-ink-700">
-                <p>{{ ROLE_LABELS[user.role] }}</p>
+                <p>{{ t(`dashboard.roles.${user.role}`) }}</p>
                 <p
                   v-if="user.role === 'manager'"
                   class="mt-0.5 text-[0.7rem] text-ink-500"
                 >
                   {{
                     user.managed_block_ids && user.managed_block_ids.length > 0
-                      ? user.managed_block_ids.map((id) => blockNameById.get(id) ?? id).join('، ')
-                      : 'هیچ بلوکی اختصاص نیافته'
+                      ? user.managed_block_ids
+                          .map((id) => blockNameById.get(id) ?? id)
+                          .join(locale === 'fa-IR' ? '، ' : ', ')
+                      : t('adminResidents.noBlocksAssigned')
                   }}
                 </p>
                 <p v-else-if="user.role === 'admin'" class="mt-0.5 text-[0.7rem] text-teal-700">
-                  دسترسی سراسری
+                  {{ t('adminResidents.globalAccess') }}
                 </p>
               </td>
               <td class="px-4 py-3 whitespace-nowrap">
@@ -237,7 +236,7 @@ void loadUsers()
                       : 'border-red-200 bg-red-50 text-red-700'
                   "
                 >
-                  {{ user.status === 'active' ? 'فعال' : 'معلق' }}
+                  {{ user.status === 'active' ? t('adminResidents.active') : t('adminResidents.suspended') }}
                 </span>
               </td>
               <td class="px-4 py-3 text-xs text-ink-500 tabular-nums whitespace-nowrap">
@@ -248,13 +247,13 @@ void loadUsers()
                   <select
                     :value="user.role"
                     :disabled="busyUserId === user.id"
-                    aria-label="تغییر نقش کاربر"
+                    :aria-label="t('adminResidents.changeRoleAria')"
                     class="rounded-lg border border-ink-200 bg-white px-2.5 py-1 text-xs text-ink-800"
                     @change="changeRole(user, ($event.target as HTMLSelectElement).value as Role)"
                   >
-                    <option value="user">ساکن</option>
-                    <option value="manager">مدیر خوابگاه</option>
-                    <option value="admin">مدیر سامانه</option>
+                    <option value="user">{{ t('dashboard.roles.user') }}</option>
+                    <option value="manager">{{ t('dashboard.roles.manager') }}</option>
+                    <option value="admin">{{ t('dashboard.roles.admin') }}</option>
                   </select>
                   <button
                     v-if="user.role === 'manager'"
@@ -263,7 +262,7 @@ void loadUsers()
                     :disabled="busyUserId === user.id"
                     @click="openScopeModal(user)"
                   >
-                    محدوده بلوک‌ها
+                    {{ t('adminResidents.blockScopeBtn') }}
                   </button>
                   <button
                     type="button"
@@ -271,10 +270,10 @@ void loadUsers()
                     :disabled="busyUserId === user.id"
                     @click="toggleStatus(user)"
                   >
-                    {{ user.status === 'active' ? 'تعلیق' : 'فعالسازی' }}
+                    {{ user.status === 'active' ? t('adminResidents.suspendBtn') : t('adminResidents.activateBtn') }}
                   </button>
                 </div>
-                <span v-else class="text-xs text-ink-400">حساب جاری</span>
+                <span v-else class="text-xs text-ink-400">{{ t('adminResidents.currentAccount') }}</span>
               </td>
             </tr>
           </tbody>
@@ -291,7 +290,7 @@ void loadUsers()
       <div class="w-full max-w-md rounded-xl border border-ink-200 bg-white p-6 space-y-4">
         <div class="flex items-center justify-between border-b border-ink-100 pb-3">
           <div>
-            <h2 class="text-base font-bold text-ink-950">تعیین محدوده بلوک‌های مدیر</h2>
+            <h2 class="text-base font-bold text-ink-950">{{ t('adminResidents.scopeModalTitle') }}</h2>
             <p class="mt-0.5 text-xs text-ink-500">{{ scopeModalUser.full_name }}</p>
           </div>
           <button
@@ -299,12 +298,12 @@ void loadUsers()
             class="rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-ink-100"
             @click="scopeModalUser = null"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
         <p class="text-xs leading-6 text-ink-600">
-          مدیر خوابگاه فقط به درخواست‌ها و اتاق‌های بلوک‌های انتخاب‌شده دسترسی خواهد داشت.
+          {{ t('adminResidents.scopeModalDesc') }}
         </p>
 
         <div class="space-y-2">
@@ -332,7 +331,7 @@ void loadUsers()
             class="rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700 hover:bg-ink-50"
             @click="scopeModalUser = null"
           >
-            انصراف
+            {{ t('common.cancel') }}
           </button>
           <button
             type="button"
@@ -340,7 +339,7 @@ void loadUsers()
             :disabled="savingScope"
             @click="saveScope"
           >
-            {{ savingScope ? 'در حال ذخیره…' : 'ذخیره محدوده' }}
+            {{ savingScope ? t('adminResidents.savingScope') : t('adminResidents.saveScope') }}
           </button>
         </div>
       </div>

@@ -41,8 +41,9 @@ describe('E2E UJ-03 & UJ-04: Resident Catalog, Request Lifecycle, Admission Slip
     })
     expect(reg.status).toBe(201)
 
-    // Mount real SPA at /login and sign in via LoginView
-    const spa = await mountRealSpa(resident, '/login')
+    // Mount real SPA at /login with a fresh browser session and sign in via LoginView
+    const residentUi = createBrowserSession(server.baseUrl)
+    const spa = await mountRealSpa(residentUi, '/login')
     try {
       await spa.setInput('#email', applicantEmail)
       await spa.setInput('#password', 'ResidentPass2026!')
@@ -186,12 +187,14 @@ describe('E2E UJ-03 & UJ-04: Resident Catalog, Request Lifecycle, Admission Slip
 
       // Navigate to Maintenance reporting tab and submit a real ticket
       await spa.clickButton('گزارش خرابی و تعمیرات')
-      await spa.waitForText('ثبت گزارش خرابی')
+      await spa.waitForText('ثبت گزارش خرابی جدید')
+      await spa.clickButton('ثبت گزارش خرابی جدید')
+      await spa.waitForText('ثبت گزارش خرابی و تعمیرات')
       const ticketTitle = `خرابی کلید چراغ مطالعه ${runId}`
-      const inputs = spa.wrapper.findAll('input')
-      await inputs[0]!.setValue(ticketTitle)
-      await spa.wrapper.find('textarea').setValue('کلید چراغ بالای تخت ۱ لق شده است.')
-      await spa.clickButton('ثبت گزارش خرابی')
+      const modal = spa.wrapper.find('[role="dialog"]')
+      await modal.find('input').setValue(ticketTitle)
+      await modal.find('textarea').setValue('کلید چراغ بالای تخت ۱ لق شده است.')
+      await spa.clickButton('ثبت تیکت')
       await spa.waitForText(ticketTitle)
 
       const maintList = await activeResident.api<{ items: Array<{ id: string; title: string }> }>(

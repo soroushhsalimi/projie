@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import { formatDate, formatNumber } from '@/app/i18n'
@@ -11,6 +12,8 @@ import type {
   PaymentStatus,
 } from '@/api/types'
 import { adminApi } from '@/modules/dashboard/api'
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   (e: 'changed'): void
@@ -47,16 +50,10 @@ const form = reactive<{
   notes: '',
 })
 
-const STATUS_META: Record<PaymentStatus, { label: string; cls: string }> = {
-  paid: { label: 'پرداخت‌شده', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  pending: { label: 'در انتظار پرداخت', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  overdue: { label: 'معوق / سررسید گذشته', cls: 'bg-red-50 text-red-700 border-red-200' },
-}
-
-const METHOD_LABEL: Record<PaymentMethod, string> = {
-  transfer: 'کارت‌به‌کارت / واریز',
-  card: 'کارت‌خوان دفتر',
-  cash: 'نقدی',
+const STATUS_CLS: Record<PaymentStatus, string> = {
+  paid: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  pending: 'bg-amber-50 text-amber-800 border-amber-200',
+  overdue: 'bg-red-50 text-red-700 border-red-200',
 }
 
 const filteredItems = computed(() => {
@@ -90,7 +87,7 @@ async function loadData(): Promise<void> {
       form.request_id = eligibleRequests.value[0].id
     }
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت اطلاعات مالی با خطا مواجه شد.'
+    error.value = err instanceof ApiError ? err.message : t('adminPayments.fetchError')
   } finally {
     loading.value = false
   }
@@ -104,7 +101,7 @@ async function markStatus(item: PaymentRecord, status: PaymentStatus): Promise<v
     await loadData()
     emit('changed')
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'به‌روزرسانی وضعیت پرداخت انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('adminPayments.updateError')
   } finally {
     busyId.value = null
   }
@@ -130,7 +127,7 @@ async function submitPayment(): Promise<void> {
     await loadData()
     emit('changed')
   } catch (err) {
-    createError.value = err instanceof ApiError ? err.message : 'ثبت صورت‌حساب انجام نشد.'
+    createError.value = err instanceof ApiError ? err.message : t('adminPayments.createError')
   } finally {
     createBusy.value = false
   }
@@ -144,29 +141,29 @@ void loadData()
     <!-- Summary Strip -->
     <section
       v-if="data"
-      class="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-ink-200/80 bg-white divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-ink-200/80"
+      class="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-ink-200/80 bg-white divide-y sm:divide-y-0 sm:divide-x sm:rtl:divide-x-reverse divide-ink-200/80"
     >
       <div class="p-5">
-        <p class="text-xs font-medium text-ink-500">جمع شهریه وصول‌شده</p>
+        <p class="text-xs font-medium text-ink-500">{{ t('adminPayments.collectedTotal') }}</p>
         <p class="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">
           {{ formatNumber(data.summary.total_paid_toman) }}
         </p>
-        <p class="mt-1 text-xs text-ink-500">تومان</p>
+        <p class="mt-1 text-xs text-ink-500">{{ t('common.toman') }}</p>
       </div>
       <div class="p-5">
-        <p class="text-xs font-medium text-ink-500">در انتظار پرداخت</p>
+        <p class="text-xs font-medium text-ink-500">{{ t('adminPayments.pendingTotal') }}</p>
         <p class="mt-2 text-2xl font-bold text-amber-700 tabular-nums">
           {{ formatNumber(data.summary.total_pending_toman) }}
         </p>
-        <p class="mt-1 text-xs text-ink-500">تومان</p>
+        <p class="mt-1 text-xs text-ink-500">{{ t('common.toman') }}</p>
       </div>
       <div class="p-5">
-        <p class="text-xs font-medium text-ink-500">مطالبات معوق</p>
+        <p class="text-xs font-medium text-ink-500">{{ t('adminPayments.overdueTotal') }}</p>
         <p class="mt-2 text-2xl font-bold text-red-700 tabular-nums">
           {{ formatNumber(data.summary.total_overdue_toman) }}
         </p>
         <p class="mt-1 text-xs text-ink-500 tabular-nums">
-          {{ formatNumber(data.summary.count_overdue) }} صورت‌حساب سررسیدگذشته
+          {{ t('adminPayments.overdueCount', { count: formatNumber(data.summary.count_overdue) }) }}
         </p>
       </div>
     </section>
@@ -176,10 +173,10 @@ void loadData()
       <div class="flex flex-wrap items-center gap-1 rounded-xl border border-ink-200/80 bg-ink-100/70 p-1">
         <button
           v-for="tab in [
-            { key: 'all', label: 'همه' },
-            { key: 'paid', label: 'پرداخت‌شده' },
-            { key: 'pending', label: 'در انتظار' },
-            { key: 'overdue', label: 'معوق' },
+            { key: 'all', label: t('adminPayments.tabAll') },
+            { key: 'paid', label: t('adminPayments.tabPaid') },
+            { key: 'pending', label: t('adminPayments.tabPending') },
+            { key: 'overdue', label: t('adminPayments.tabOverdue') },
           ]"
           :key="tab.key"
           type="button"
@@ -195,7 +192,7 @@ void loadData()
         <input
           v-model="searchQuery"
           type="search"
-          placeholder="جستجوی نام ساکن، کد پیگیری یا دوره…"
+          :placeholder="t('adminPayments.searchPlaceholder')"
           class="w-full sm:w-64 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 placeholder:text-ink-400 focus:border-teal-500 focus:outline-none"
         />
         <button
@@ -203,7 +200,7 @@ void loadData()
           class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 whitespace-nowrap"
           @click="showModal = true"
         >
-          ثبت صورت‌حساب جدید
+          {{ t('adminPayments.newInvoice') }}
         </button>
       </div>
     </div>
@@ -223,20 +220,20 @@ void loadData()
       </div>
 
       <div v-else-if="filteredItems.length === 0" class="px-6 py-12 text-center">
-        <p class="text-sm font-semibold text-ink-800">صورت‌حسابی با این فیلتر یافت نشد</p>
+        <p class="text-sm font-semibold text-ink-800">{{ t('adminPayments.empty') }}</p>
       </div>
 
       <div v-else class="overflow-x-auto">
         <table class="w-full text-start text-sm">
           <thead>
             <tr class="border-b border-ink-200/80 bg-ink-50/70 text-xs font-medium text-ink-500">
-              <th class="px-4 py-3 text-start font-medium">ساکن و پرونده</th>
-              <th class="px-4 py-3 text-start font-medium">دوره مالی</th>
-              <th class="px-4 py-3 text-start font-medium">مبلغ (تومان)</th>
-              <th class="px-4 py-3 text-start font-medium">روش و ارجاع</th>
-              <th class="px-4 py-3 text-start font-medium">سررسید</th>
-              <th class="px-4 py-3 text-start font-medium">وضعیت</th>
-              <th class="px-4 py-3 text-end font-medium">عملیات</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminPayments.colResident') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminPayments.colPeriod') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminPayments.colAmount') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminPayments.colMethod') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminPayments.colDue') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('adminPayments.colStatus') }}</th>
+              <th class="px-4 py-3 text-end font-medium">{{ t('adminPayments.colActions') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-ink-100">
@@ -252,7 +249,7 @@ void loadData()
                 {{ formatNumber(item.amount_toman) }}
               </td>
               <td class="px-4 py-3 text-xs text-ink-600">
-                <p>{{ METHOD_LABEL[item.payment_method] }}</p>
+                <p>{{ t(`adminPayments.methods.${item.payment_method}`) }}</p>
                 <p v-if="item.reference_code" class="font-mono text-[11px] text-ink-400" dir="ltr">
                   {{ item.reference_code }}
                 </p>
@@ -263,12 +260,12 @@ void loadData()
               <td class="px-4 py-3 whitespace-nowrap">
                 <span
                   class="inline-block rounded-md border px-2 py-0.5 text-xs font-medium"
-                  :class="STATUS_META[item.status].cls"
+                  :class="STATUS_CLS[item.status]"
                 >
-                  {{ STATUS_META[item.status].label }}
+                  {{ t(`adminPayments.statuses.${item.status}`) }}
                 </span>
               </td>
-              <td class="px-4 py-3 text-end whitespace-nowrap space-x-1 space-x-reverse">
+              <td class="px-4 py-3 text-end whitespace-nowrap space-x-1 rtl:space-x-reverse">
                 <button
                   v-if="item.status !== 'paid'"
                   type="button"
@@ -276,7 +273,7 @@ void loadData()
                   :disabled="busyId === item.id"
                   @click="markStatus(item, 'paid')"
                 >
-                  ثبت پرداخت
+                  {{ t('adminPayments.markPaid') }}
                 </button>
                 <button
                   v-if="item.status === 'pending'"
@@ -285,7 +282,7 @@ void loadData()
                   :disabled="busyId === item.id"
                   @click="markStatus(item, 'overdue')"
                 >
-                  اعلام معوق
+                  {{ t('adminPayments.markOverdue') }}
                 </button>
               </td>
             </tr>
@@ -304,13 +301,13 @@ void loadData()
     >
       <div class="w-full max-w-lg rounded-xl border border-ink-200 bg-white shadow-xl overflow-hidden">
         <div class="flex items-center justify-between border-b border-ink-200 px-5 py-4">
-          <h3 id="create-pay-title" class="text-base font-bold text-ink-950">ثبت صورت‌حساب شهریه یا اجاره</h3>
+          <h3 id="create-pay-title" class="text-base font-bold text-ink-950">{{ t('adminPayments.modalTitle') }}</h3>
           <button
             type="button"
             class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-500 hover:bg-ink-100"
             @click="showModal = false"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
@@ -320,7 +317,7 @@ void loadData()
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">پرونده ساکن</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.residentCase') }}</label>
             <select
               v-model="form.request_id"
               required
@@ -334,11 +331,11 @@ void loadData()
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">دوره مالی</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.periodLabel') }}</label>
               <input v-model="form.period_label" required class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">مبلغ (تومان)</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.amountLabel') }}</label>
               <input
                 v-model.number="form.amount_toman"
                 type="number"
@@ -349,33 +346,33 @@ void loadData()
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">روش پرداخت</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.methodLabel') }}</label>
               <select v-model="form.payment_method" class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs">
-                <option value="transfer">کارت‌به‌کارت / واریز</option>
-                <option value="card">کارت‌خوان دفتر</option>
-                <option value="cash">نقدی</option>
+                <option value="transfer">{{ t('adminPayments.methods.transfer') }}</option>
+                <option value="card">{{ t('adminPayments.methods.card') }}</option>
+                <option value="cash">{{ t('adminPayments.methods.cash') }}</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">وضعیت اولیه</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.initialStatus') }}</label>
               <select v-model="form.status" class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs">
-                <option value="pending">در انتظار پرداخت</option>
-                <option value="paid">پرداخت‌شده</option>
-                <option value="overdue">معوق</option>
+                <option value="pending">{{ t('adminPayments.statuses.pending') }}</option>
+                <option value="paid">{{ t('adminPayments.statuses.paid') }}</option>
+                <option value="overdue">{{ t('adminPayments.statuses.overdue') }}</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">تاریخ سررسید</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.dueDate') }}</label>
               <input v-model="form.due_date" type="date" dir="ltr" class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs tabular-nums" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">شماره پیگیری تراکنش (اختیاری)</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.referenceCode') }}</label>
               <input v-model="form.reference_code" dir="ltr" class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs" />
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">توضیحات</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminPayments.notes') }}</label>
             <textarea v-model="form.notes" rows="2" class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs" />
           </div>
 
@@ -385,14 +382,14 @@ void loadData()
               class="rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700"
               @click="showModal = false"
             >
-              انصراف
+              {{ t('common.cancel') }}
             </button>
             <button
               type="submit"
               class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
               :disabled="createBusy || !form.request_id"
             >
-              {{ createBusy ? 'در حال ثبت…' : 'ذخیره صورت‌حساب' }}
+              {{ createBusy ? t('adminPayments.saving') : t('adminPayments.saveInvoice') }}
             </button>
           </div>
         </form>

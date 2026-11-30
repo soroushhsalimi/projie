@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import { formatDate, formatNumber } from '@/app/i18n'
 import type { AuditEntry } from '@/api/types'
 import { adminApi } from '@/modules/dashboard/api'
+
+const { t, locale } = useI18n()
 
 const loading = ref(true)
 const error = ref('')
@@ -18,19 +21,19 @@ const pageSize = 20
 const total = ref(0)
 const totalPages = ref(1)
 
-const TYPE_TABS = [
-  { key: 'all', label: 'همه رویدادها' },
-  { key: 'request', label: 'درخواست‌ها و اسکان' },
-  { key: 'room', label: 'اتاق‌ها' },
-  { key: 'bed', label: 'تخت‌ها' },
-  { key: 'block', label: 'بلوک‌ها' },
-  { key: 'payment', label: 'امور مالی' },
-  { key: 'maintenance', label: 'تعمیرات' },
-  { key: 'user', label: 'حساب‌های کاربری' },
-]
+const TYPE_TABS = computed(() => [
+  { key: 'all', label: t('audit.types.all') },
+  { key: 'request', label: t('audit.types.request') },
+  { key: 'room', label: t('audit.types.room') },
+  { key: 'bed', label: t('audit.types.bed') },
+  { key: 'block', label: t('audit.types.block') },
+  { key: 'payment', label: t('audit.types.payment') },
+  { key: 'maintenance', label: t('audit.types.maintenance') },
+  { key: 'user', label: t('audit.types.user') },
+])
 
 function formatTime(iso: string): string {
-  return new Intl.DateTimeFormat('fa-IR', {
+  return new Intl.DateTimeFormat(locale.value, {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(iso))
@@ -53,7 +56,7 @@ async function loadAudit(): Promise<void> {
     page.value = res.page
     totalPages.value = res.total_pages
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت گزارش فعالیت‌ها با خطا مواجه شد.'
+    error.value = err instanceof ApiError ? err.message : t('audit.fetchError')
   } finally {
     loading.value = false
   }
@@ -93,12 +96,12 @@ void loadAudit()
         <input
           v-model="searchQuery"
           type="search"
-          placeholder="جستجو در شرح رویداد یا نام عامل…"
+          :placeholder="t('audit.searchPlaceholder')"
           class="w-full sm:w-64 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 placeholder:text-ink-400 focus:border-teal-500 focus:outline-none"
           @keyup.enter="applyFilters"
         />
         <label class="flex items-center gap-1.5 text-xs text-ink-600">
-          <span>از:</span>
+          <span>{{ t('common.from') }}</span>
           <input
             v-model="fromDate"
             type="date"
@@ -107,7 +110,7 @@ void loadAudit()
           />
         </label>
         <label class="flex items-center gap-1.5 text-xs text-ink-600">
-          <span>تا:</span>
+          <span>{{ t('common.to') }}</span>
           <input
             v-model="toDate"
             type="date"
@@ -120,7 +123,7 @@ void loadAudit()
           class="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-ink-50"
           @click="applyFilters"
         >
-          اعمال فیلتر
+          {{ t('common.applyFilter') }}
         </button>
       </div>
     </div>
@@ -139,17 +142,17 @@ void loadAudit()
       </div>
 
       <div v-else-if="entries.length === 0" class="px-6 py-12 text-center">
-        <p class="text-sm font-semibold text-ink-800">رویدادی یافت نشد</p>
+        <p class="text-sm font-semibold text-ink-800">{{ t('audit.empty') }}</p>
       </div>
 
       <div v-else class="overflow-x-auto">
         <table class="w-full text-start text-sm">
           <thead>
             <tr class="border-b border-ink-200/80 bg-ink-50/70 text-xs font-medium text-ink-500">
-              <th class="px-4 py-3 text-start font-medium">زمان</th>
-              <th class="px-4 py-3 text-start font-medium">انجام‌دهنده</th>
-              <th class="px-4 py-3 text-start font-medium">رویداد</th>
-              <th class="px-4 py-3 text-start font-medium">شرح عملیات</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('audit.colTime') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('audit.colActor') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('audit.colEvent') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('audit.colSummary') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-ink-100">
@@ -176,7 +179,13 @@ void loadAudit()
         class="flex items-center justify-between border-t border-ink-100 bg-ink-50/40 px-4 py-3 text-xs text-ink-600 tabular-nums"
       >
         <span>
-          صفحه {{ formatNumber(page) }} از {{ formatNumber(totalPages) }} (مجموع {{ formatNumber(total) }} رویداد)
+          {{
+            t('audit.pagination', {
+              page: formatNumber(page),
+              totalPages: formatNumber(totalPages),
+              total: formatNumber(total),
+            })
+          }}
         </span>
         <div class="flex items-center gap-2">
           <button
@@ -185,7 +194,7 @@ void loadAudit()
             :disabled="page <= 1"
             @click="goToPage(page - 1)"
           >
-            قبلی
+            {{ t('common.previous') }}
           </button>
           <button
             type="button"
@@ -193,7 +202,7 @@ void loadAudit()
             :disabled="page >= totalPages"
             @click="goToPage(page + 1)"
           >
-            بعدی
+            {{ t('common.next') }}
           </button>
         </div>
       </div>

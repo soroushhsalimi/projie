@@ -47,7 +47,7 @@ describe('E2E UJ-05 & UJ-06: Manager Scoped Operations, Complete Bed Lifecycle, 
       await spa.wrapper.find('form').trigger('submit')
 
       await spa.waitFor(() => spa.router.currentRoute.value.name === 'dashboard')
-      await spa.waitForText('هشدارهای SLA و عملیاتی')
+      await spa.waitForText('صف اقدام فوری درخواست‌ها')
 
       // Manager does not see Audit tab in sidebar
       expect(spa.wrapper.text()).not.toContain('گزارش فعالیت‌ها')

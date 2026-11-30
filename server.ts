@@ -1861,6 +1861,23 @@ export async function createApiApp(options: CreateApiAppOptions = {}): Promise<e
 
       const now = new Date()
       const result = await db.transaction(async (tx) => {
+        const [targetBed] = await tx.select().from(beds).where(eq(beds.id, newBedId)).limit(1)
+        if (!targetBed || targetBed.status !== 'available') {
+          return { err: { status: 409, code: 'bed_unavailable', detail: 'تخت مقصد آزاد نیست.' } }
+        }
+
+        const [newRoom] = await tx.select().from(rooms).where(eq(rooms.id, targetBed.roomId)).limit(1)
+        if (!newRoom || !canAccessBlock(actor, newRoom.blockId)) {
+          throw new Error('SCOPE_VIOLATION')
+        }
+        const [newBlock] = await tx.select().from(blocks).where(eq(blocks.id, newRoom.blockId)).limit(1)
+
+        // Release old bed first so beds_active_request_uniq allows assigning record.id to newBedId
+        await tx
+          .update(beds)
+          .set({ status: 'available', occupantUserId: null, occupantName: null, requestId: null })
+          .where(eq(beds.id, record.assignedBedId!))
+
         const claimedBeds = await tx
           .update(beds)
           .set({
@@ -1874,19 +1891,8 @@ export async function createApiApp(options: CreateApiAppOptions = {}): Promise<e
 
         const claimedBed = claimedBeds[0]
         if (!claimedBed) {
-          return { err: { status: 409, code: 'bed_unavailable', detail: 'تخت مقصد آزاد نیست.' } }
+          throw new Error('BED_UNAVAILABLE')
         }
-
-        const [newRoom] = await tx.select().from(rooms).where(eq(rooms.id, claimedBed.roomId)).limit(1)
-        if (!newRoom || !canAccessBlock(actor, newRoom.blockId)) {
-          throw new Error('SCOPE_VIOLATION')
-        }
-        const [newBlock] = await tx.select().from(blocks).where(eq(blocks.id, newRoom.blockId)).limit(1)
-
-        await tx
-          .update(beds)
-          .set({ status: 'available', occupantUserId: null, occupantName: null, requestId: null })
-          .where(eq(beds.id, record.assignedBedId!))
 
         const [u] = await tx
           .update(requests)
@@ -1938,6 +1944,15 @@ export async function createApiApp(options: CreateApiAppOptions = {}): Promise<e
           code: 'forbidden',
           title: 'Scope denied',
           detail: 'تخت مقصد در محدوده بلوک‌های تحت مدیریت شما نیست.',
+        })
+        return
+      }
+      if (err instanceof Error && err.message === 'BED_UNAVAILABLE') {
+        sendProblem(req, res, {
+          status: 409,
+          code: 'bed_unavailable',
+          title: 'Transfer failed',
+          detail: 'تخت مقصد آزاد نیست.',
         })
         return
       }

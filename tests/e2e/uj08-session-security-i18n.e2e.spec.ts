@@ -80,28 +80,50 @@ describe('E2E UJ-08: Refresh Token Rotation & Reuse Detection, Rate Limiting, FA
     expect(Number(retryAfter)).toBeGreaterThan(0)
   })
 
-  it('UJ-08c: toggles FA/EN locale & RTL/LTR direction in DashboardView header and signs out cleanly', async () => {
+  it('UJ-08c: toggles FA/EN locale & RTL/LTR direction in AuthShell and DashboardView, translates UI strings, and signs out cleanly', async () => {
     const browser = createBrowserSession(server.baseUrl)
     const spa = await mountRealSpa(browser, '/login')
 
     try {
+      // Initial state on LoginView is fa-IR / rtl
+      expect(document.documentElement.lang).toBe('fa-IR')
+      expect(document.documentElement.dir).toBe('rtl')
+      expect(spa.wrapper.text()).toContain('خوش برگشتی')
+
+      // Toggle language on AuthShell before login -> translates LoginView to English & LTR
+      await spa.wrapper.find('[data-testid="auth-lang-toggle"]').trigger('click')
+      await spa.flush()
+      expect(document.documentElement.lang).toBe('en-US')
+      expect(document.documentElement.dir).toBe('ltr')
+      expect(spa.wrapper.text()).toContain('Welcome back')
+
+      // Toggle back to FA before submitting login
+      await spa.wrapper.find('[data-testid="auth-lang-toggle"]').trigger('click')
+      await spa.flush()
+      expect(document.documentElement.lang).toBe('fa-IR')
+      expect(document.documentElement.dir).toBe('rtl')
+      expect(spa.wrapper.text()).toContain('خوش برگشتی')
+
       await spa.setInput('#email', 'admin@sara.ir')
       await spa.setInput('#password', 'Admin12345!')
       await spa.wrapper.find('form').trigger('submit')
 
       await spa.waitFor(() => spa.router.currentRoute.value.name === 'dashboard')
-      expect(document.documentElement.lang).toBe('fa')
+      await spa.waitForText('نمای کلی')
+      expect(document.documentElement.lang).toBe('fa-IR')
       expect(document.documentElement.dir).toBe('rtl')
 
-      // Click EN toggle in DashboardView header
-      await spa.clickButton('EN')
-      expect(document.documentElement.lang).toBe('en')
+      // Click EN toggle in DashboardView header -> translates nav & content to English
+      await spa.wrapper.find('[data-testid="dashboard-lang-toggle"]').trigger('click')
+      await spa.waitForText('Overview')
+      expect(document.documentElement.lang).toBe('en-US')
       expect(document.documentElement.dir).toBe('ltr')
       expect(sessionStorage.getItem('sara_locale')).toBe('en-US')
 
       // Toggle back to FA
-      await spa.clickButton('FA')
-      expect(document.documentElement.lang).toBe('fa')
+      await spa.wrapper.find('[data-testid="dashboard-lang-toggle"]').trigger('click')
+      await spa.waitForText('نمای کلی')
+      expect(document.documentElement.lang).toBe('fa-IR')
       expect(document.documentElement.dir).toBe('rtl')
 
       // Logout clears refresh cookie and redirects back to /login

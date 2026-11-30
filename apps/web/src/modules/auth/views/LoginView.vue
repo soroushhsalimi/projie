@@ -95,7 +95,7 @@ async function loginWithGoogle(): Promise<void> {
       handleApiError(error)
       return
     }
-    formError.value = 'ورود با حساب گوگل انجام نشد یا پنجره ورود بسته شد.'
+    formError.value = t('auth.googleError')
   }
 }
 </script>
@@ -186,7 +186,7 @@ async function loginWithGoogle(): Promise<void> {
 
         <div class="relative flex items-center py-1">
           <div class="flex-grow border-t border-ink-200" />
-          <span class="mx-3 shrink-0 text-[0.7rem] text-ink-400">یا</span>
+          <span class="mx-3 shrink-0 text-[0.7rem] text-ink-400">{{ t('auth.or') }}</span>
           <div class="flex-grow border-t border-ink-200" />
         </div>
 
@@ -214,7 +214,7 @@ async function loginWithGoogle(): Promise<void> {
               d="M12 4.85c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.04 2.85 1.03 6.84l4 3.14C6.01 7.04 8.76 4.85 12 4.85Z"
             />
           </svg>
-          <span>ورود با حساب گوگل</span>
+          <span>{{ t('auth.googleLogin') }}</span>
         </button>
       </form>
 

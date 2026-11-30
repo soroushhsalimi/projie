@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { formatDateTime, formatNumber } from '@/app/i18n'
 import type { AccommodationRequest, AdminOverviewResponse } from '@/api/types'
 import { useAuthStore } from '@/modules/auth/stores/auth'
 import { adminApi } from '@/modules/dashboard/api'
+
+const { t, locale } = useI18n()
 
 const props = defineProps<{
   data: AdminOverviewResponse | null
@@ -46,28 +49,33 @@ async function sweepExpired(): Promise<void> {
 
 const auth = useAuthStore()
 
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  draft: { label: 'پیش‌نویس', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
-  submitted: { label: 'ثبت‌شده', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  under_review: { label: 'در حال بررسی', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
-  info_requested: { label: 'نقص مدرک', cls: 'bg-orange-50 text-orange-800 border-orange-200' },
-  approved: { label: 'تأییدشده', cls: 'bg-teal-50 text-teal-800 border-teal-200' },
-  allocated: { label: 'تخت رزروشده', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  checked_in: { label: 'ساکن مقیم', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  completed: { label: 'تسویه‌شده', cls: 'bg-ink-100 text-ink-700 border-ink-200' },
-  rejected: { label: 'ردشده', cls: 'bg-red-50 text-red-700 border-red-200' },
-  cancelled: { label: 'لغوشده', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
-  withdrawn: { label: 'انصراف متقاضی', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
-  waitlisted: { label: 'لیست انتظار', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+const STATUS_CLS: Record<string, string> = {
+  draft: 'bg-ink-100 text-ink-600 border-ink-200',
+  submitted: 'bg-amber-50 text-amber-800 border-amber-200',
+  under_review: 'bg-sky-50 text-sky-800 border-sky-200',
+  info_requested: 'bg-orange-50 text-orange-800 border-orange-200',
+  approved: 'bg-teal-50 text-teal-800 border-teal-200',
+  allocated: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  checked_in: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  completed: 'bg-ink-100 text-ink-700 border-ink-200',
+  rejected: 'bg-red-50 text-red-700 border-red-200',
+  cancelled: 'bg-ink-100 text-ink-600 border-ink-200',
+  withdrawn: 'bg-ink-100 text-ink-600 border-ink-200',
+  waitlisted: 'bg-amber-50 text-amber-800 border-amber-200',
 }
 
 function statusMeta(status: string) {
-  return STATUS_META[status] ?? { label: status, cls: 'bg-ink-100 text-ink-700 border-ink-200' }
+  const cls = STATUS_CLS[status] ?? 'bg-ink-100 text-ink-700 border-ink-200'
+  const key = `dashboard.requestStatus.${status}`
+  const label = STATUS_CLS[status] ? t(key) : status
+  return { label, cls }
 }
 
 function formatTime(iso: string): string {
   return formatDateTime(iso)
 }
+
+const pctSuffix = computed(() => (locale.value === 'fa-IR' ? '٪' : '%'))
 </script>
 
 <template>
@@ -83,13 +91,13 @@ function formatTime(iso: string): string {
         class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 whitespace-nowrap shrink-0"
         @click="emit('refresh')"
       >
-        تلاش دوباره
+        {{ t('common.retry') }}
       </button>
     </div>
 
     <!-- Loading skeleton -->
     <template v-if="loading && !data">
-      <div class="grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-ink-200/80 bg-white divide-x divide-x-reverse divide-ink-200/80">
+      <div class="grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-ink-200/80 bg-white divide-x rtl:divide-x-reverse divide-ink-200/80">
         <div v-for="n in 4" :key="n" class="p-5 space-y-2.5">
           <div class="skeleton h-3.5 w-24" />
           <div class="skeleton h-8 w-16" />
@@ -108,30 +116,35 @@ function formatTime(iso: string): string {
 
     <template v-else-if="data">
       <!-- Single-elevation 4-column KPI strip -->
-      <section aria-label="خلاصه وضعیت خوابگاه">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-ink-200/80 bg-white divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-ink-200/80">
+      <section :aria-label="t('overview.kpiAria')">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-ink-200/80 bg-white divide-y sm:divide-y-0 sm:divide-x sm:rtl:divide-x-reverse divide-ink-200/80">
           <div class="p-5">
-            <p class="text-xs font-medium text-ink-500">نرخ اشغال ظرفیت</p>
+            <p class="text-xs font-medium text-ink-500">{{ t('overview.occupancyRate') }}</p>
             <p class="mt-2 text-2xl font-bold text-ink-950 tabular-nums">
-              {{ formatNumber(data.metrics.occupancy_rate) }}٪
+              {{ formatNumber(data.metrics.occupancy_rate) }}{{ pctSuffix }}
             </p>
             <p class="mt-1 text-xs text-ink-500 tabular-nums">
-              {{ formatNumber(data.metrics.occupied_beds + data.metrics.reserved_beds) }} تخت پر یا رزرو از {{ formatNumber(data.metrics.total_beds) }} تخت
+              {{
+                t('overview.occupancyDetail', {
+                  busy: formatNumber(data.metrics.occupied_beds + data.metrics.reserved_beds),
+                  total: formatNumber(data.metrics.total_beds),
+                })
+              }}
             </p>
           </div>
 
           <div class="p-5">
-            <p class="text-xs font-medium text-ink-500">تخت‌های آماده تحویل</p>
+            <p class="text-xs font-medium text-ink-500">{{ t('overview.availableBeds') }}</p>
             <p class="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">
               {{ formatNumber(data.metrics.available_beds) }}
             </p>
             <p class="mt-1 text-xs text-ink-500 tabular-nums">
-              {{ formatNumber(data.metrics.maintenance_beds) }} تخت در تعمیرات
+              {{ t('overview.maintenanceDetail', { count: formatNumber(data.metrics.maintenance_beds) }) }}
             </p>
           </div>
 
           <div class="p-5">
-            <p class="text-xs font-medium text-ink-500">درخواست‌های منتظر اقدام</p>
+            <p class="text-xs font-medium text-ink-500">{{ t('overview.pendingRequests') }}</p>
             <p class="mt-2 text-2xl font-bold text-amber-700 tabular-nums">
               {{ formatNumber(data.metrics.pending_requests) }}
             </p>
@@ -141,18 +154,18 @@ function formatTime(iso: string): string {
                 class="font-medium text-teal-700 hover:underline"
                 @click="emit('navigate', 'requests', 'submitted')"
               >
-                مشاهده صف بررسی
+                {{ t('overview.viewQueue') }}
               </button>
             </p>
           </div>
 
           <div class="p-5">
-            <p class="text-xs font-medium text-ink-500">ساکنان مقیم فعلی</p>
+            <p class="text-xs font-medium text-ink-500">{{ t('overview.activeResidents') }}</p>
             <p class="mt-2 text-2xl font-bold text-ink-950 tabular-nums">
               {{ formatNumber(data.metrics.active_residents) }}
             </p>
             <p class="mt-1 text-xs text-ink-500 tabular-nums">
-              در {{ formatNumber(data.metrics.total_rooms) }} اتاق فعال
+              {{ t('overview.activeRoomsDetail', { count: formatNumber(data.metrics.total_rooms) }) }}
             </p>
           </div>
         </div>
@@ -161,11 +174,11 @@ function formatTime(iso: string): string {
       <!-- SLA & Operational Alert Strip -->
       <section
         v-if="hasSlaAlerts && data.sla_alerts"
-        aria-label="هشدارهای عملیاتی و SLA"
+        :aria-label="t('overview.slaAria')"
         class="rounded-xl border border-amber-200 bg-amber-50/70 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
       >
         <div class="flex flex-wrap items-center gap-3 text-xs text-amber-950 tabular-nums">
-          <span class="font-bold">هشدارهای عملیاتی:</span>
+          <span class="font-bold">{{ t('overview.slaHeading') }}</span>
           <button
             v-if="data.sla_alerts.expired_reservations > 0"
             type="button"
@@ -173,7 +186,13 @@ function formatTime(iso: string): string {
             :disabled="expiringBusy"
             @click="sweepExpired"
           >
-            {{ expiringBusy ? 'در حال آزادسازی…' : `${formatNumber(data.sla_alerts.expired_reservations)} رزرو منقضی (پاک‌سازی)` }}
+            {{
+              expiringBusy
+                ? t('overview.sweepingExpired')
+                : t('overview.expiredReservations', {
+                    count: formatNumber(data.sla_alerts.expired_reservations),
+                  })
+            }}
           </button>
           <button
             v-if="data.sla_alerts.expiring_soon_reservations > 0"
@@ -181,7 +200,7 @@ function formatTime(iso: string): string {
             class="rounded-lg border border-amber-200 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100"
             @click="emit('navigate', 'requests', 'allocated')"
           >
-            {{ formatNumber(data.sla_alerts.expiring_soon_reservations) }} رزرو در آستانه انقضا
+            {{ t('overview.expiringSoon', { count: formatNumber(data.sla_alerts.expiring_soon_reservations) }) }}
           </button>
           <button
             v-if="data.sla_alerts.stale_pending_requests > 0"
@@ -189,7 +208,7 @@ function formatTime(iso: string): string {
             class="rounded-lg border border-amber-200 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100"
             @click="emit('navigate', 'requests', 'submitted')"
           >
-            {{ formatNumber(data.sla_alerts.stale_pending_requests) }} درخواست معطل بالای ۴۸ ساعت
+            {{ t('overview.stalePending', { count: formatNumber(data.sla_alerts.stale_pending_requests) }) }}
           </button>
           <button
             v-if="data.sla_alerts.open_maintenance_tickets > 0"
@@ -197,7 +216,7 @@ function formatTime(iso: string): string {
             class="rounded-lg border border-amber-200 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100"
             @click="emit('navigate', 'maintenance')"
           >
-            {{ formatNumber(data.sla_alerts.open_maintenance_tickets) }} تیکت تعمیرات باز
+            {{ t('overview.openTickets', { count: formatNumber(data.sla_alerts.open_maintenance_tickets) }) }}
           </button>
           <button
             v-if="data.sla_alerts.overdue_payments > 0"
@@ -205,7 +224,7 @@ function formatTime(iso: string): string {
             class="rounded-lg border border-red-200 bg-white px-2.5 py-1 font-medium text-red-700 hover:bg-red-50"
             @click="emit('navigate', 'payments')"
           >
-            {{ formatNumber(data.sla_alerts.overdue_payments) }} صورت‌حساب معوق
+            {{ t('overview.overduePayments', { count: formatNumber(data.sla_alerts.overdue_payments) }) }}
           </button>
         </div>
       </section>
@@ -216,31 +235,31 @@ function formatTime(iso: string): string {
         <section class="lg:col-span-7 rounded-xl border border-ink-200/80 bg-white overflow-hidden">
           <div class="flex items-center justify-between border-b border-ink-200/80 px-5 py-4">
             <div>
-              <h2 class="text-sm font-bold text-ink-950">صف اقدام فوری درخواست‌ها</h2>
-              <p class="mt-0.5 text-xs text-ink-500">درخواست‌های در انتظار بررسی، تأیید یا تحویل تخت</p>
+              <h2 class="text-sm font-bold text-ink-950">{{ t('overview.urgentTitle') }}</h2>
+              <p class="mt-0.5 text-xs text-ink-500">{{ t('overview.urgentSubtitle') }}</p>
             </div>
             <button
               type="button"
               class="text-xs font-semibold text-teal-700 hover:underline whitespace-nowrap shrink-0"
               @click="emit('navigate', 'requests')"
             >
-              همه درخواست‌ها
+              {{ t('overview.allRequests') }}
             </button>
           </div>
 
           <div v-if="data.urgent_requests.length === 0" class="px-5 py-10 text-center">
-            <p class="text-sm font-medium text-ink-700">درخواست منتظر اقدامی وجود ندارد</p>
-            <p class="mt-1 text-xs text-ink-500">همه درخواست‌های اسکان در حال حاضر تعیین تکلیف شده‌اند.</p>
+            <p class="text-sm font-medium text-ink-700">{{ t('overview.emptyUrgentTitle') }}</p>
+            <p class="mt-1 text-xs text-ink-500">{{ t('overview.emptyUrgentBody') }}</p>
           </div>
 
           <div v-else class="overflow-x-auto">
             <table class="w-full text-start text-sm">
               <thead>
                 <tr class="border-b border-ink-100 bg-ink-50/60 text-xs font-medium text-ink-500">
-                  <th class="px-5 py-2.5 text-start font-medium">کد پیگیری</th>
-                  <th class="px-4 py-2.5 text-start font-medium">متقاضی</th>
-                  <th class="px-4 py-2.5 text-start font-medium">وضعیت</th>
-                  <th class="px-5 py-2.5 text-end font-medium">اقدام</th>
+                  <th class="px-5 py-2.5 text-start font-medium">{{ t('overview.trackingCode') }}</th>
+                  <th class="px-4 py-2.5 text-start font-medium">{{ t('overview.applicant') }}</th>
+                  <th class="px-4 py-2.5 text-start font-medium">{{ t('overview.status') }}</th>
+                  <th class="px-5 py-2.5 text-end font-medium">{{ t('overview.action') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-ink-100">
@@ -255,7 +274,7 @@ function formatTime(iso: string): string {
                   <td class="px-4 py-3">
                     <p class="font-medium text-ink-900">{{ req.applicant_name }}</p>
                     <p class="mt-0.5 text-xs text-ink-500 truncate max-w-[220px]">
-                      {{ req.preferred_block_name || 'بدون اولویت بلوک' }}
+                      {{ req.preferred_block_name || t('overview.noBlockPref') }}
                     </p>
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap">
@@ -272,7 +291,13 @@ function formatTime(iso: string): string {
                       class="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-800 transition hover:border-teal-500 hover:text-teal-700"
                       @click="emit('inspect-request', req)"
                     >
-                      {{ req.status === 'approved' ? 'تخصیص تخت' : req.status === 'allocated' ? 'تحویل کلید' : 'بررسی' }}
+                      {{
+                        req.status === 'approved'
+                          ? t('overview.actionAllocate')
+                          : req.status === 'allocated'
+                            ? t('overview.actionCheckIn')
+                            : t('overview.actionInspect')
+                      }}
                     </button>
                   </td>
                 </tr>
@@ -285,15 +310,15 @@ function formatTime(iso: string): string {
         <section class="lg:col-span-5 rounded-xl border border-ink-200/80 bg-white overflow-hidden">
           <div class="flex items-center justify-between border-b border-ink-200/80 px-5 py-4">
             <div>
-              <h2 class="text-sm font-bold text-ink-950">وضعیت ظرفیت بلوک‌ها</h2>
-              <p class="mt-0.5 text-xs text-ink-500">تفکیک اشغال و تخت‌های آزاد به تفکیک ساختمان</p>
+              <h2 class="text-sm font-bold text-ink-950">{{ t('overview.blocksTitle') }}</h2>
+              <p class="mt-0.5 text-xs text-ink-500">{{ t('overview.blocksSubtitle') }}</p>
             </div>
             <button
               type="button"
               class="text-xs font-semibold text-teal-700 hover:underline whitespace-nowrap shrink-0"
               @click="emit('navigate', 'rooms')"
             >
-              مدیریت اتاق‌ها
+              {{ t('overview.manageRooms') }}
             </button>
           </div>
 
@@ -312,7 +337,7 @@ function formatTime(iso: string): string {
                   {{ block.name }}
                 </button>
                 <span class="font-mono text-xs font-semibold text-ink-700 tabular-nums">
-                  {{ formatNumber(block.occupancy_rate) }}٪
+                  {{ formatNumber(block.occupancy_rate) }}{{ pctSuffix }}
                 </span>
               </div>
 
@@ -324,13 +349,15 @@ function formatTime(iso: string): string {
               </div>
 
               <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-500 tabular-nums">
-                <span>سرپرست: {{ block.supervisor_name }}</span>
+                <span>{{ t('common.supervisor') }} {{ block.supervisor_name }}</span>
                 <span aria-hidden="true">·</span>
-                <span>{{ formatNumber(block.occupied_beds) }} اشغال</span>
+                <span>{{ t('overview.occupiedCount', { count: formatNumber(block.occupied_beds) }) }}</span>
                 <span aria-hidden="true">·</span>
-                <span>{{ formatNumber(block.reserved_beds) }} رزرو</span>
+                <span>{{ t('overview.reservedCount', { count: formatNumber(block.reserved_beds) }) }}</span>
                 <span aria-hidden="true">·</span>
-                <span class="font-medium text-emerald-700">{{ formatNumber(block.available_beds) }} آزاد</span>
+                <span class="font-medium text-emerald-700">
+                  {{ t('overview.availableCount', { count: formatNumber(block.available_beds) }) }}
+                </span>
               </div>
             </div>
           </div>
@@ -341,8 +368,8 @@ function formatTime(iso: string): string {
       <section class="rounded-xl border border-ink-200/80 bg-white overflow-hidden">
         <div class="flex items-center justify-between border-b border-ink-200/80 px-5 py-4">
           <div>
-            <h2 class="text-sm font-bold text-ink-950">آخرین رویدادهای ثبت‌شده</h2>
-            <p class="mt-0.5 text-xs text-ink-500">گزارش لحظه‌ای تخصیص‌ها و تغییرات مدیریتی</p>
+            <h2 class="text-sm font-bold text-ink-950">{{ t('overview.auditTitle') }}</h2>
+            <p class="mt-0.5 text-xs text-ink-500">{{ t('overview.auditSubtitle') }}</p>
           </div>
           <button
             v-if="auth.user?.role === 'admin'"
@@ -350,7 +377,7 @@ function formatTime(iso: string): string {
             class="text-xs font-semibold text-teal-700 hover:underline whitespace-nowrap shrink-0"
             @click="emit('navigate', 'audit')"
           >
-            گزارش کامل
+            {{ t('overview.fullAudit') }}
           </button>
         </div>
 

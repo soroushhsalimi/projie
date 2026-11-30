@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import { formatDate, formatNumber } from '@/app/i18n'
@@ -15,6 +16,8 @@ import { rankAvailableBeds } from '@/modules/dashboard/bedSuggestion'
 import AdmissionSlipModal, {
   type AdmissionSlipData,
 } from '@/modules/dashboard/components/AdmissionSlipModal.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   initialFilter?: string
@@ -67,31 +70,31 @@ const createForm = reactive({
   manager_note: '',
 })
 
-const STATUS_TABS: Array<{ key: string; label: string }> = [
-  { key: 'all', label: 'همه' },
-  { key: 'submitted', label: 'ثبت‌شده' },
-  { key: 'under_review', label: 'در حال بررسی' },
-  { key: 'info_requested', label: 'نقص مدرک' },
-  { key: 'waitlisted', label: 'لیست انتظار' },
-  { key: 'approved', label: 'تأییدشده' },
-  { key: 'allocated', label: 'تخت رزروشده' },
-  { key: 'checked_in', label: 'ساکن مقیم' },
-  { key: 'rejected', label: 'ردشده' },
-]
+const STATUS_TABS = computed<Array<{ key: string; label: string }>>(() => [
+  { key: 'all', label: t('common.all') },
+  { key: 'submitted', label: t('dashboard.requestStatus.submitted') },
+  { key: 'under_review', label: t('dashboard.requestStatus.under_review') },
+  { key: 'info_requested', label: t('dashboard.requestStatus.info_requested') },
+  { key: 'waitlisted', label: t('dashboard.requestStatus.waitlisted') },
+  { key: 'approved', label: t('dashboard.requestStatus.approved') },
+  { key: 'allocated', label: t('dashboard.requestStatus.allocated') },
+  { key: 'checked_in', label: t('dashboard.requestStatus.checked_in') },
+  { key: 'rejected', label: t('dashboard.requestStatus.rejected') },
+])
 
-const STATUS_STYLE: Record<RequestStatus, { label: string; cls: string }> = {
-  draft: { label: 'پیش‌نویس', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
-  submitted: { label: 'ثبت‌شده', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  under_review: { label: 'در حال بررسی', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
-  info_requested: { label: 'نقص مدرک', cls: 'bg-orange-50 text-orange-800 border-orange-200' },
-  approved: { label: 'تأییدشده', cls: 'bg-teal-50 text-teal-800 border-teal-200' },
-  allocated: { label: 'تخت رزروشده', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  checked_in: { label: 'ساکن مقیم', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  completed: { label: 'تسویه‌شده', cls: 'bg-ink-100 text-ink-700 border-ink-200' },
-  rejected: { label: 'ردشده', cls: 'bg-red-50 text-red-700 border-red-200' },
-  cancelled: { label: 'لغوشده', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
-  withdrawn: { label: 'انصراف متقاضی', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
-  waitlisted: { label: 'لیست انتظار', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+const STATUS_CLS: Record<RequestStatus, string> = {
+  draft: 'bg-ink-100 text-ink-600 border-ink-200',
+  submitted: 'bg-amber-50 text-amber-800 border-amber-200',
+  under_review: 'bg-sky-50 text-sky-800 border-sky-200',
+  info_requested: 'bg-orange-50 text-orange-800 border-orange-200',
+  approved: 'bg-teal-50 text-teal-800 border-teal-200',
+  allocated: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  checked_in: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  completed: 'bg-ink-100 text-ink-700 border-ink-200',
+  rejected: 'bg-red-50 text-red-700 border-red-200',
+  cancelled: 'bg-ink-100 text-ink-600 border-ink-200',
+  withdrawn: 'bg-ink-100 text-ink-600 border-ink-200',
+  waitlisted: 'bg-amber-50 text-amber-800 border-amber-200',
 }
 
 const availableBedOptions = computed(() =>
@@ -124,7 +127,7 @@ async function loadData(): Promise<void> {
       if (updated) activeRequest.value = updated
     }
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت فهرست درخواست‌ها با خطا مواجه شد.'
+    error.value = err instanceof ApiError ? err.message : t('adminRequests.fetchError')
   } finally {
     loading.value = false
   }
@@ -150,10 +153,10 @@ function openSlip(req: AccommodationRequest): void {
     email: req.applicant_email,
     phone: req.applicant_phone,
     organization: req.university_or_org,
-    blockName: req.preferred_block_name || prefBlock?.name || 'سرا',
+    blockName: req.preferred_block_name || prefBlock?.name || t('app.name'),
     roomAndBed: req.assigned_bed_label || '—',
     desiredMonths: req.desired_months ?? 4,
-    statusLabel: STATUS_STYLE[req.status].label,
+    statusLabel: t(`dashboard.requestStatus.${req.status}`),
     issuedAt: req.checked_in_at || req.updated_at,
     rules: prefBlock?.rules,
   }
@@ -177,7 +180,7 @@ function closeInspect(): void {
 async function runTransition(action: RequestAction): Promise<void> {
   if (!activeRequest.value) return
   if (action === 'allocate' && !selectedBedId.value) {
-    actionError.value = 'لطفاً یک تخت آزاد از فهرست انتخاب کنید.'
+    actionError.value = t('adminRequests.selectBedRequired')
     return
   }
 
@@ -193,7 +196,7 @@ async function runTransition(action: RequestAction): Promise<void> {
     await loadData()
     emit('changed')
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : 'اجرای عملیات با خطا مواجه شد.'
+    actionError.value = err instanceof ApiError ? err.message : t('adminRequests.actionError')
   } finally {
     actionBusy.value = false
   }
@@ -212,7 +215,7 @@ async function runTransfer(): Promise<void> {
     await loadData()
     emit('changed')
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : 'انتقال تخت انجام نشد.'
+    actionError.value = err instanceof ApiError ? err.message : t('adminRequests.transferError')
   } finally {
     actionBusy.value = false
   }
@@ -231,7 +234,7 @@ async function runExtend(): Promise<void> {
     await loadData()
     emit('changed')
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : 'تمدید اقامت انجام نشد.'
+    actionError.value = err instanceof ApiError ? err.message : t('adminRequests.extendError')
   } finally {
     actionBusy.value = false
   }
@@ -245,12 +248,12 @@ async function handleExpireStale(): Promise<void> {
     const res = await adminApi.expireStaleReservations()
     expireNotice.value =
       res.expired_count > 0
-        ? `${formatNumber(res.expired_count)} رزرو منقضی‌شده لغو و تخت‌ها آزاد شدند.`
-        : 'رزرو منقضی‌شده‌ای در محدوده بلوک‌های شما وجود ندارد.'
+        ? t('adminRequests.expireSuccess', { count: formatNumber(res.expired_count) })
+        : t('adminRequests.expireEmpty')
     await loadData()
     emit('changed')
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'بررسی رزروهای منقضی انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('adminRequests.expireError')
   } finally {
     expireBusy.value = false
   }
@@ -280,7 +283,7 @@ async function submitCreateRequest(): Promise<void> {
     await loadData()
     emit('changed')
   } catch (err) {
-    createError.value = err instanceof ApiError ? err.message : 'ثبت درخواست با خطا مواجه شد.'
+    createError.value = err instanceof ApiError ? err.message : t('adminRequests.createError')
   } finally {
     createBusy.value = false
   }
@@ -337,14 +340,14 @@ void loadData()
               :disabled="expireBusy"
               @click="handleExpireStale"
             >
-              {{ expireBusy ? 'در حال بررسی…' : 'لغو رزروهای منقضی' }}
+              {{ expireBusy ? t('adminRequests.expireStaleChecking') : t('adminRequests.expireStale') }}
             </button>
             <button
               type="button"
               class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 whitespace-nowrap shrink-0"
               @click="showCreateModal = true"
             >
-              ثبت درخواست جدید
+              {{ t('adminRequests.createNew') }}
             </button>
           </div>
         </div>
@@ -353,12 +356,12 @@ void loadData()
           <input
             v-model="searchQuery"
             type="search"
-            placeholder="جستجوی نام، کد پیگیری، تلفن یا دانشگاه…"
+            :placeholder="t('adminRequests.searchPlaceholder')"
             class="w-full sm:w-64 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 placeholder:text-ink-400 focus:border-teal-500 focus:outline-none"
             @keyup.enter="resetFiltersAndLoad"
           />
           <label class="flex items-center gap-1.5 text-xs text-ink-600">
-            <span>از:</span>
+            <span>{{ t('common.from') }}</span>
             <input
               v-model="fromDate"
               type="date"
@@ -367,7 +370,7 @@ void loadData()
             />
           </label>
           <label class="flex items-center gap-1.5 text-xs text-ink-600">
-            <span>تا:</span>
+            <span>{{ t('common.to') }}</span>
             <input
               v-model="toDate"
               type="date"
@@ -380,7 +383,7 @@ void loadData()
             class="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-ink-50"
             @click="resetFiltersAndLoad"
           >
-            اعمال فیلتر
+            {{ t('common.applyFilter') }}
           </button>
         </div>
       </div>
@@ -404,7 +407,7 @@ void loadData()
           class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700"
           @click="loadData"
         >
-          تلاش دوباره
+          {{ t('common.retry') }}
         </button>
       </div>
 
@@ -415,14 +418,14 @@ void loadData()
         </div>
 
         <div v-else-if="requests.length === 0" class="px-6 py-12 text-center">
-          <p class="text-sm font-semibold text-ink-800">هیچ درخواستی مطابق فیلتر فعلی یافت نشد</p>
-          <p class="mt-1 text-xs text-ink-500">می‌توانید فیلتر وضعیت را تغییر دهید یا یک درخواست جدید ثبت کنید.</p>
+          <p class="text-sm font-semibold text-ink-800">{{ t('adminRequests.emptyTitle') }}</p>
+          <p class="mt-1 text-xs text-ink-500">{{ t('adminRequests.emptySubtitle') }}</p>
           <button
             type="button"
             class="mt-4 rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-800 hover:border-teal-500"
             @click="statusFilter = 'all'; searchQuery = ''; fromDate = ''; toDate = ''; resetFiltersAndLoad()"
           >
-            نمایش همه درخواست‌ها
+            {{ t('adminRequests.showAll') }}
           </button>
         </div>
 
@@ -430,13 +433,13 @@ void loadData()
           <table class="w-full text-start text-sm">
             <thead>
               <tr class="border-b border-ink-200/80 bg-ink-50/70 text-xs font-medium text-ink-500">
-                <th class="px-4 py-3 text-start font-medium">کد پیگیری</th>
-                <th class="px-4 py-3 text-start font-medium">متقاضی و مرکز</th>
-                <th class="px-4 py-3 text-start font-medium">تماس</th>
-                <th class="px-4 py-3 text-start font-medium">بلوک / تخت تخصیصی</th>
-                <th class="px-4 py-3 text-start font-medium">وضعیت</th>
-                <th class="px-4 py-3 text-start font-medium">تاریخ ثبت</th>
-                <th class="px-4 py-3 text-end font-medium">مدیریت</th>
+                <th class="px-4 py-3 text-start font-medium">{{ t('adminRequests.colTracking') }}</th>
+                <th class="px-4 py-3 text-start font-medium">{{ t('adminRequests.colApplicant') }}</th>
+                <th class="px-4 py-3 text-start font-medium">{{ t('adminRequests.colPhone') }}</th>
+                <th class="px-4 py-3 text-start font-medium">{{ t('adminRequests.colBed') }}</th>
+                <th class="px-4 py-3 text-start font-medium">{{ t('adminRequests.colStatus') }}</th>
+                <th class="px-4 py-3 text-start font-medium">{{ t('adminRequests.colCreated') }}</th>
+                <th class="px-4 py-3 text-end font-medium">{{ t('adminRequests.colActions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-ink-100">
@@ -460,35 +463,35 @@ void loadData()
                     {{ req.assigned_bed_label }}
                   </span>
                   <span v-else class="text-ink-500">
-                    {{ req.preferred_block_name || 'نامشخص' }}
+                    {{ req.preferred_block_name || t('adminRequests.unknownBlock') }}
                   </span>
                 </td>
                 <td class="px-4 py-3 whitespace-nowrap">
                   <span
                     class="inline-block rounded-md border px-2 py-0.5 text-xs font-medium"
-                    :class="STATUS_STYLE[req.status].cls"
+                    :class="STATUS_CLS[req.status]"
                   >
-                    {{ STATUS_STYLE[req.status].label }}
+                    {{ t(`dashboard.requestStatus.${req.status}`) }}
                   </span>
                 </td>
                 <td class="px-4 py-3 text-xs text-ink-500 tabular-nums whitespace-nowrap">
                   {{ formatDate(req.created_at) }}
                 </td>
-                <td class="px-4 py-3 text-end whitespace-nowrap space-x-1.5 space-x-reverse">
+                <td class="px-4 py-3 text-end whitespace-nowrap space-x-1.5 rtl:space-x-reverse">
                   <button
                     v-if="req.status === 'allocated' || req.status === 'checked_in'"
                     type="button"
                     class="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs font-medium text-ink-700 transition hover:bg-ink-50"
                     @click="openSlip(req)"
                   >
-                    چاپ برگه
+                    {{ t('adminRequests.printSlip') }}
                   </button>
                   <button
                     type="button"
                     class="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-800 transition hover:border-teal-500 hover:text-teal-700"
                     @click="openInspect(req)"
                   >
-                    رسیدگی و عملیات
+                    {{ t('adminRequests.inspect') }}
                   </button>
                 </td>
               </tr>
@@ -501,7 +504,13 @@ void loadData()
           class="flex items-center justify-between border-t border-ink-100 bg-ink-50/40 px-4 py-3 text-xs text-ink-600 tabular-nums"
         >
           <span>
-            صفحه {{ formatNumber(page) }} از {{ formatNumber(totalPages) }} (مجموع {{ formatNumber(total) }} پرونده)
+            {{
+              t('adminRequests.pagination', {
+                page: formatNumber(page),
+                totalPages: formatNumber(totalPages),
+                total: formatNumber(total),
+              })
+            }}
           </span>
           <div class="flex items-center gap-2">
             <button
@@ -510,7 +519,7 @@ void loadData()
               :disabled="page <= 1"
               @click="goToPage(page - 1)"
             >
-              قبلی
+              {{ t('common.previous') }}
             </button>
             <button
               type="button"
@@ -518,7 +527,7 @@ void loadData()
               :disabled="page >= totalPages"
               @click="goToPage(page + 1)"
             >
-              بعدی
+              {{ t('common.next') }}
             </button>
           </div>
         </div>
@@ -537,10 +546,15 @@ void loadData()
         <div class="flex items-center justify-between border-b border-ink-200 px-5 py-4">
           <div>
             <h3 id="inspect-modal-title" class="text-base font-bold text-ink-950">
-              پرونده درخواست {{ activeRequest.applicant_name }}
+              {{ t('adminRequests.modalTitle', { name: activeRequest.applicant_name }) }}
             </h3>
             <p class="mt-0.5 text-xs text-ink-500 tabular-nums">
-              کد پیگیری: {{ activeRequest.tracking_code }} · وضعیت فعلی: {{ STATUS_STYLE[activeRequest.status].label }}
+              {{
+                t('adminRequests.modalSubtitle', {
+                  code: activeRequest.tracking_code,
+                  status: t(`dashboard.requestStatus.${activeRequest.status}`),
+                })
+              }}
             </p>
           </div>
           <button
@@ -548,30 +562,30 @@ void loadData()
             class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-500 hover:bg-ink-100"
             @click="closeInspect"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
         <div class="space-y-4 px-5 py-4 text-sm">
           <div class="grid grid-cols-2 gap-3 border-b border-ink-100 pb-4 text-xs">
             <div>
-              <span class="text-ink-500">ایمیل:</span>
+              <span class="text-ink-500">{{ t('adminRequests.emailLabel') }}</span>
               <p class="mt-0.5 font-medium text-ink-900" dir="ltr">{{ activeRequest.applicant_email }}</p>
             </div>
             <div>
-              <span class="text-ink-500">شماره تماس:</span>
+              <span class="text-ink-500">{{ t('adminRequests.phoneLabel') }}</span>
               <p class="mt-0.5 font-medium text-ink-900 tabular-nums" dir="ltr">{{ activeRequest.applicant_phone }}</p>
             </div>
             <div>
-              <span class="text-ink-500">کد ملی:</span>
+              <span class="text-ink-500">{{ t('adminRequests.nationalCodeLabel') }}</span>
               <p class="mt-0.5 font-medium text-ink-900 tabular-nums" dir="ltr">{{ activeRequest.national_code }}</p>
             </div>
             <div>
-              <span class="text-ink-500">مرکز / دانشگاه:</span>
+              <span class="text-ink-500">{{ t('adminRequests.orgLabel') }}</span>
               <p class="mt-0.5 font-medium text-ink-900">{{ activeRequest.university_or_org }}</p>
             </div>
             <div v-if="activeRequest.assigned_bed_label" class="col-span-2">
-              <span class="text-ink-500">تخت تخصیص‌یافته:</span>
+              <span class="text-ink-500">{{ t('adminRequests.assignedBedLabel') }}</span>
               <p class="mt-0.5 font-bold text-teal-800 tabular-nums">{{ activeRequest.assigned_bed_label }}</p>
             </div>
           </div>
@@ -587,42 +601,42 @@ void loadData()
           <!-- Bed Selector when eligible to allocate -->
           <div v-if="['submitted', 'under_review', 'approved', 'waitlisted'].includes(activeRequest.status)" class="space-y-1.5">
             <label for="bed-select" class="block text-xs font-semibold text-ink-700">
-              انتخاب تخت برای تخصیص مستقیم
+              {{ t('adminRequests.selectBedLabel') }}
             </label>
             <select
               id="bed-select"
               v-model="selectedBedId"
               class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 focus:border-teal-500 focus:outline-none"
             >
-              <option value="" disabled>یک تخت آزاد انتخاب کنید…</option>
+              <option value="" disabled>{{ t('adminRequests.selectBedPlaceholder') }}</option>
               <option
                 v-for="opt in availableBedOptions"
                 :key="opt.bed.id"
                 :value="opt.bed.id"
               >
-                {{ opt.recommended ? '[پیشنهاد هوشمند] ' : '' }}{{ opt.room.block_name }} · اتاق {{ opt.room.room_number }} · {{ opt.bed.label }} ({{ formatNumber(opt.room.monthly_fee_toman) }} تومان)
+                {{ opt.recommended ? t('adminRequests.smartSuggestion') : '' }}{{ opt.room.block_name }} · {{ t('common.room') }} {{ opt.room.room_number }} · {{ opt.bed.label }} ({{ formatNumber(opt.room.monthly_fee_toman) }} {{ t('common.toman') }})
               </option>
             </select>
             <p v-if="availableBedOptions.length === 0" class="text-xs text-red-600">
-              در حال حاضر تخت آزادی برای تخصیص وجود ندارد.
+              {{ t('adminRequests.noAvailableBeds') }}
             </p>
           </div>
 
           <!-- Residency Transfer (for checked_in) -->
           <div v-if="activeRequest.status === 'checked_in'" class="rounded-lg border border-ink-200/80 bg-ink-50/60 p-3 space-y-2">
-            <p class="text-xs font-semibold text-ink-800">جابجایی اتاق یا تخت مقیم</p>
+            <p class="text-xs font-semibold text-ink-800">{{ t('adminRequests.transferHeading') }}</p>
             <div class="flex flex-col sm:flex-row gap-2">
               <select
                 v-model="transferBedId"
                 class="flex-1 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs text-ink-900"
               >
-                <option value="" disabled>تخت مقصد را انتخاب کنید…</option>
+                <option value="" disabled>{{ t('adminRequests.transferPlaceholder') }}</option>
                 <option
                   v-for="opt in availableBedOptions"
                   :key="opt.bed.id"
                   :value="opt.bed.id"
                 >
-                  {{ opt.room.block_name }} · اتاق {{ opt.room.room_number }} · {{ opt.bed.label }}
+                  {{ opt.room.block_name }} · {{ t('common.room') }} {{ opt.room.room_number }} · {{ opt.bed.label }}
                 </option>
               </select>
               <button
@@ -631,7 +645,7 @@ void loadData()
                 :disabled="actionBusy || !transferBedId"
                 @click="runTransfer"
               >
-                انتقال تخت
+                {{ t('adminRequests.transferBtn') }}
               </button>
             </div>
           </div>
@@ -642,7 +656,8 @@ void loadData()
             class="rounded-lg border border-ink-200/80 bg-ink-50/60 p-3 flex flex-wrap items-center justify-between gap-2"
           >
             <div class="text-xs text-ink-700 tabular-nums">
-              مدت اقامت فعلی: <span class="font-semibold">{{ formatNumber(activeRequest.desired_months ?? 4) }} ماه</span>
+              {{ t('adminRequests.currentDuration') }}
+              <span class="font-semibold">{{ formatNumber(activeRequest.desired_months ?? 4) }} {{ t('common.months') }}</span>
             </div>
             <div class="flex items-center gap-2">
               <input
@@ -659,20 +674,20 @@ void loadData()
                 :disabled="actionBusy"
                 @click="runExtend"
               >
-                تمدید (ماه)
+                {{ t('adminRequests.extendBtn') }}
               </button>
             </div>
           </div>
 
           <div class="space-y-1.5">
             <label for="manager-note" class="block text-xs font-semibold text-ink-700">
-              یادداشت سرپرست / دلیل تصمیم
+              {{ t('adminRequests.managerNoteLabel') }}
             </label>
             <textarea
               id="manager-note"
               v-model="actionNote"
               rows="2"
-              placeholder="یادداشت برای پرونده یا متقاضی…"
+              :placeholder="t('adminRequests.managerNotePlaceholder')"
               class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 focus:border-teal-500 focus:outline-none"
             />
           </div>
@@ -686,7 +701,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('claim')"
           >
-            شروع بررسی
+            {{ t('adminRequests.btnClaim') }}
           </button>
 
           <button
@@ -696,7 +711,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('request_info')"
           >
-            درخواست تکمیل مدارک
+            {{ t('adminRequests.btnRequestInfo') }}
           </button>
 
           <button
@@ -706,7 +721,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('waitlist')"
           >
-            لیست انتظار
+            {{ t('adminRequests.btnWaitlist') }}
           </button>
 
           <button
@@ -716,7 +731,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('approve')"
           >
-            تأیید درخواست
+            {{ t('adminRequests.btnApprove') }}
           </button>
 
           <button
@@ -726,7 +741,7 @@ void loadData()
             :disabled="actionBusy || !selectedBedId"
             @click="runTransition('allocate')"
           >
-            تخصیص تخت انتخابی
+            {{ t('adminRequests.btnAllocate') }}
           </button>
 
           <button
@@ -736,7 +751,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('check_in')"
           >
-            ثبت ورود و تحویل کلید
+            {{ t('adminRequests.btnCheckIn') }}
           </button>
 
           <button
@@ -746,7 +761,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('cancel')"
           >
-            لغو رزرو
+            {{ t('adminRequests.btnCancelReservation') }}
           </button>
 
           <button
@@ -756,7 +771,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('check_out')"
           >
-            ثبت تخلیه و تسویه
+            {{ t('adminRequests.btnCheckOut') }}
           </button>
 
           <button
@@ -765,7 +780,7 @@ void loadData()
             class="rounded-lg border border-ink-300 bg-white px-3 py-2 text-xs font-semibold text-ink-800 hover:bg-ink-100"
             @click="openSlip(activeRequest)"
           >
-            چاپ برگه پذیرش
+            {{ t('adminRequests.btnPrintAdmission') }}
           </button>
           <button
             v-if="['submitted', 'under_review', 'info_requested', 'approved', 'waitlisted'].includes(activeRequest.status)"
@@ -774,7 +789,7 @@ void loadData()
             :disabled="actionBusy"
             @click="runTransition('reject')"
           >
-            رد درخواست
+            {{ t('adminRequests.btnReject') }}
           </button>
         </div>
       </div>
@@ -792,13 +807,13 @@ void loadData()
     >
       <div class="w-full max-w-lg rounded-xl border border-ink-200 bg-white shadow-xl overflow-hidden">
         <div class="flex items-center justify-between border-b border-ink-200 px-5 py-4">
-          <h3 id="create-req-title" class="text-base font-bold text-ink-950">ثبت درخواست اسکان جدید</h3>
+          <h3 id="create-req-title" class="text-base font-bold text-ink-950">{{ t('adminRequests.createModalTitle') }}</h3>
           <button
             type="button"
             class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-500 hover:bg-ink-100"
             @click="showCreateModal = false"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
@@ -813,16 +828,16 @@ void loadData()
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">نام و نام خانوادگی</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRequests.createName') }}</label>
               <input
                 v-model="createForm.applicant_name"
                 required
                 class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs"
-                placeholder="مثلاً محمد رضایی"
+                :placeholder="t('auth.fullNamePlaceholder')"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">شماره موبایل</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRequests.createPhone') }}</label>
               <input
                 v-model="createForm.applicant_phone"
                 required
@@ -832,7 +847,7 @@ void loadData()
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">ایمیل</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRequests.createEmail') }}</label>
               <input
                 v-model="createForm.applicant_email"
                 type="email"
@@ -843,7 +858,7 @@ void loadData()
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">کد ملی</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRequests.createNationalCode') }}</label>
               <input
                 v-model="createForm.national_code"
                 dir="ltr"
@@ -855,32 +870,32 @@ void loadData()
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">دانشگاه یا محل کار</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRequests.createOrg') }}</label>
               <input
                 v-model="createForm.university_or_org"
                 class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs"
-                placeholder="دانشگاه تهران — کارشناسی"
+                :placeholder="t('catalog.universityOrgPlaceholder')"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">بلوک پیشنهادی</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRequests.createPrefBlock') }}</label>
               <select
                 v-model="createForm.preferred_block_id"
                 class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs"
               >
-                <option value="">بدون اولویت</option>
+                <option value="">{{ t('adminRequests.createNoPref') }}</option>
                 <option v-for="b in blocks" :key="b.id" :value="b.id">{{ b.name }}</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">توضیحات</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRequests.createNotes') }}</label>
             <textarea
               v-model="createForm.manager_note"
               rows="2"
               class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs"
-              placeholder="شرایط خاص یا یادداشت پذیرش…"
+              :placeholder="t('adminRequests.createNotesPlaceholder')"
             />
           </div>
 
@@ -890,14 +905,14 @@ void loadData()
               class="rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700"
               @click="showCreateModal = false"
             >
-              انصراف
+              {{ t('common.cancel') }}
             </button>
             <button
               type="submit"
               class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
               :disabled="createBusy"
             >
-              {{ createBusy ? 'در حال ثبت…' : 'ثبت درخواست' }}
+              {{ createBusy ? t('adminRequests.creating') : t('adminRequests.createSubmit') }}
             </button>
           </div>
         </form>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type {
@@ -15,6 +16,8 @@ import AdmissionSlipModal, {
   type AdmissionSlipData,
 } from '@/modules/dashboard/components/AdmissionSlipModal.vue'
 import { residentApi } from '@/modules/dashboard/residentApi'
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   (e: 'browse'): void
@@ -35,25 +38,10 @@ const resubmitOrg = ref('')
 const resubmitNationalCode = ref('')
 const resubmitSubmitting = ref(false)
 
-const PAYMENT_STATUS_META: Record<PaymentStatus, { label: string; cls: string }> = {
-  paid: { label: 'پرداخت‌شده', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
-  pending: { label: 'در انتظار پرداخت', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
-  overdue: { label: 'معوق', cls: 'border-red-200 bg-red-50 text-red-700' },
-}
-
-const STATUS_LABELS: Record<RequestStatus, string> = {
-  draft: 'پیش‌نویس',
-  submitted: 'ثبت‌شده',
-  under_review: 'در حال بررسی',
-  info_requested: 'نیاز به تکمیل مدارک',
-  approved: 'تأیید شده (در صف تخت)',
-  allocated: 'تخصیص تخت (رزرو)',
-  checked_in: 'مقیم فعال',
-  completed: 'تسویه و پایان‌یافته',
-  rejected: 'رد شده',
-  cancelled: 'رزرو لغو شده',
-  withdrawn: 'انصراف متقاضی',
-  waitlisted: 'لیست انتظار',
+const PAYMENT_STATUS_CLS: Record<PaymentStatus, string> = {
+  paid: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  pending: 'border-amber-200 bg-amber-50 text-amber-800',
+  overdue: 'border-red-200 bg-red-50 text-red-700',
 }
 
 const STATUS_CLASSES: Record<RequestStatus, string> = {
@@ -80,7 +68,7 @@ async function loadData(): Promise<void> {
     activeAllocation.value = res.active_allocation
     paymentData.value = payRes
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت درخواست‌های شما با خطا مواجه شد.'
+    error.value = err instanceof ApiError ? err.message : t('residentRequests.fetchError')
   } finally {
     loading.value = false
   }
@@ -95,11 +83,14 @@ function openActiveSlip(): void {
     nationalCode: linked?.national_code || '—',
     email: linked?.applicant_email || auth.user?.email || '—',
     phone: linked?.applicant_phone || auth.user?.phone || '—',
-    organization: linked?.university_or_org || 'ساکن خوابگاه سرا',
+    organization: linked?.university_or_org || t('admissionSlip.defaultResidentOrg'),
     blockName: activeAllocation.value.block_name,
     roomAndBed: `${activeAllocation.value.block_code}-${activeAllocation.value.room_number} · ${activeAllocation.value.bed_label}`,
     desiredMonths: linked?.desired_months ?? 4,
-    statusLabel: activeAllocation.value.bed_status === 'occupied' ? 'مقیم فعال' : 'رزرو تخت',
+    statusLabel:
+      activeAllocation.value.bed_status === 'occupied'
+        ? t('residentRequests.statuses.checked_in')
+        : t('residentRequests.statuses.allocated'),
     issuedAt: linked?.checked_in_at || linked?.updated_at || new Date().toISOString(),
   }
 }
@@ -111,7 +102,7 @@ async function submitDraft(req: AccommodationRequest): Promise<void> {
     await residentApi.submitDraft(req.id)
     await loadData()
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'ارسال درخواست انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('residentRequests.submitError')
   } finally {
     busyId.value = null
   }
@@ -124,7 +115,7 @@ async function withdraw(req: AccommodationRequest): Promise<void> {
     await residentApi.withdrawRequest(req.id)
     await loadData()
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'انصراف از درخواست انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('residentRequests.withdrawError')
   } finally {
     busyId.value = null
   }
@@ -140,7 +131,7 @@ function openResubmit(req: AccommodationRequest): void {
 async function sendResubmit(): Promise<void> {
   if (!resubmitModalReq.value) return
   if (!resubmitNote.value.trim()) {
-    error.value = 'لطفاً توضیح یا اطلاعات تکمیلی را بنویسید.'
+    error.value = t('residentRequests.resubmitNoteRequired')
     return
   }
   resubmitSubmitting.value = true
@@ -154,7 +145,7 @@ async function sendResubmit(): Promise<void> {
     resubmitModalReq.value = null
     await loadData()
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'ارسال مجدد انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('residentRequests.resubmitError')
   } finally {
     resubmitSubmitting.value = false
   }
@@ -173,15 +164,23 @@ void loadData()
       >
         <div class="space-y-1">
           <p class="text-xs font-semibold text-emerald-800">
-            {{ activeAllocation.bed_status === 'occupied' ? 'اسکان فعال شما' : 'تخت رزروشده برای شما' }}
+            {{
+              activeAllocation.bed_status === 'occupied'
+                ? t('residentRequests.activeOccupied')
+                : t('residentRequests.activeReserved')
+            }}
           </p>
           <h2 class="text-base font-bold text-ink-950">
-            {{ activeAllocation.block_name }} — اتاق {{ activeAllocation.room_number }} ·
+            {{ activeAllocation.block_name }} — {{ t('common.room') }} {{ activeAllocation.room_number }} ·
             {{ activeAllocation.bed_label }}
           </h2>
           <p class="text-xs text-ink-600 tabular-nums">
-            طبقه {{ formatNumber(activeAllocation.floor) }} · شهریه ماهانه:
-            {{ formatNumber(activeAllocation.monthly_fee_toman) }} تومان
+            {{
+              t('residentRequests.floorAndFee', {
+                floor: formatNumber(activeAllocation.floor),
+                fee: formatNumber(activeAllocation.monthly_fee_toman),
+              })
+            }}
           </p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
@@ -193,135 +192,140 @@ void loadData()
             class="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
             @click="openActiveSlip"
           >
-            چاپ برگه اسکان
+            {{ t('residentRequests.printSlip') }}
           </button>
         </div>
       </section>
 
-    <div
-      v-if="error"
-      role="alert"
-      class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-    >
-      {{ error }}
-    </div>
+      <div
+        v-if="error"
+        role="alert"
+        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+      >
+        {{ error }}
+      </div>
 
-    <section class="rounded-xl border border-ink-200/80 bg-white overflow-hidden">
-      <div class="flex items-center justify-between border-b border-ink-200/80 px-5 py-4">
-        <div>
-          <h2 class="text-sm font-bold text-ink-950">درخواست‌های اسکان من</h2>
-          <p class="mt-0.5 text-xs text-ink-500">
-            پیگیری وضعیت بررسی سرپرست، ارسال مجدد مدارک یا انصراف
+      <section class="rounded-xl border border-ink-200/80 bg-white overflow-hidden">
+        <div class="flex items-center justify-between border-b border-ink-200/80 px-5 py-4">
+          <div>
+            <h2 class="text-sm font-bold text-ink-950">{{ t('residentRequests.myRequestsTitle') }}</h2>
+            <p class="mt-0.5 text-xs text-ink-500">
+              {{ t('residentRequests.myRequestsSubtitle') }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+            @click="emit('browse')"
+          >
+            {{ t('residentRequests.browseCatalog') }}
+          </button>
+        </div>
+
+        <div v-if="loading" class="p-5 space-y-3">
+          <div v-for="n in 4" :key="n" class="skeleton h-14 w-full" />
+        </div>
+
+        <div v-else-if="requests.length === 0" class="px-6 py-12 text-center space-y-3">
+          <p class="text-sm font-semibold text-ink-800">{{ t('residentRequests.emptyTitle') }}</p>
+          <p class="text-xs text-ink-500">
+            {{ t('residentRequests.emptySubtitle') }}
           </p>
         </div>
-        <button
-          type="button"
-          class="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-          @click="emit('browse')"
-        >
-          مشاهده کاتالوگ و ثبت درخواست
-        </button>
-      </div>
 
-      <div v-if="loading" class="p-5 space-y-3">
-        <div v-for="n in 4" :key="n" class="skeleton h-14 w-full" />
-      </div>
+        <div v-else class="divide-y divide-ink-100">
+          <div
+            v-for="req in requests"
+            :key="req.id"
+            class="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="font-mono text-xs font-bold text-ink-900 tabular-nums" dir="ltr">
+                  {{ req.tracking_code }}
+                </span>
+                <span
+                  class="inline-block rounded-md border px-2 py-0.5 text-xs font-medium"
+                  :class="STATUS_CLASSES[req.status]"
+                >
+                  {{ t(`residentRequests.statuses.${req.status}`) }}
+                </span>
+                <span class="text-xs font-medium text-ink-700">
+                  {{ req.preferred_block_name || t('residentRequests.noBlockPref') }}
+                </span>
+                <span v-if="req.desired_months" class="text-xs text-ink-500 tabular-nums">
+                  ({{ formatNumber(req.desired_months) }} {{ t('common.months') }})
+                </span>
+              </div>
 
-      <div v-else-if="requests.length === 0" class="px-6 py-12 text-center space-y-3">
-        <p class="text-sm font-semibold text-ink-800">هنوز درخواستی ثبت نکرده‌اید</p>
-        <p class="text-xs text-ink-500">
-          از بخش کاتالوگ خوابگاه‌ها، بلوک و اتاق مناسب خود را انتخاب و درخواست اسکان ثبت کنید.
-        </p>
-      </div>
-
-      <div v-else class="divide-y divide-ink-100">
-        <div
-          v-for="req in requests"
-          :key="req.id"
-          class="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div class="space-y-1.5 min-w-0">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <span class="font-mono text-xs font-bold text-ink-900 tabular-nums" dir="ltr">
-                {{ req.tracking_code }}
-              </span>
-              <span
-                class="inline-block rounded-md border px-2 py-0.5 text-xs font-medium"
-                :class="STATUS_CLASSES[req.status]"
-              >
-                {{ STATUS_LABELS[req.status] }}
-              </span>
-              <span class="text-xs font-medium text-ink-700">
-                {{ req.preferred_block_name || 'بدون ترجیح بلوک' }}
-              </span>
-              <span v-if="req.desired_months" class="text-xs text-ink-500 tabular-nums">
-                ({{ formatNumber(req.desired_months) }} ماه)
-              </span>
+              <p v-if="req.assigned_bed_label" class="text-xs font-semibold text-teal-800 tabular-nums">
+                {{ t('residentRequests.assignedBed') }} {{ req.assigned_bed_label }}
+              </p>
+              <p v-if="req.manager_note" class="text-xs leading-6 text-ink-600">
+                {{ t('residentRequests.managerNote') }} {{ req.manager_note }}
+              </p>
+              <p class="text-[0.7rem] text-ink-400 tabular-nums">
+                {{
+                  t('residentRequests.datesLine', {
+                    created: formatDate(req.created_at),
+                    updated: formatDate(req.updated_at),
+                  })
+                }}
+              </p>
             </div>
 
-            <p v-if="req.assigned_bed_label" class="text-xs font-semibold text-teal-800 tabular-nums">
-              تخت تخصیص‌یافته: {{ req.assigned_bed_label }}
-            </p>
-            <p v-if="req.manager_note" class="text-xs leading-6 text-ink-600">
-              یادداشت: {{ req.manager_note }}
-            </p>
-            <p class="text-[0.7rem] text-ink-400 tabular-nums">
-              ثبت: {{ formatDate(req.created_at) }} · آخرین تغییر: {{ formatDate(req.updated_at) }}
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              v-if="req.status === 'draft'"
-              type="button"
-              class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
-              :disabled="busyId === req.id"
-              @click="submitDraft(req)"
-            >
-              ارسال نهایی
-            </button>
-            <button
-              v-if="req.status === 'info_requested'"
-              type="button"
-              class="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
-              :disabled="busyId === req.id"
-              @click="openResubmit(req)"
-            >
-              تکمیل مدارک و ارسال مجدد
-            </button>
-            <button
-              v-if="['draft', 'submitted', 'info_requested', 'waitlisted'].includes(req.status)"
-              type="button"
-              class="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-medium text-ink-700 hover:border-red-300 hover:text-red-700"
-              :disabled="busyId === req.id"
-              @click="withdraw(req)"
-            >
-              انصراف
-            </button>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                v-if="req.status === 'draft'"
+                type="button"
+                class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                :disabled="busyId === req.id"
+                @click="submitDraft(req)"
+              >
+                {{ t('residentRequests.submitDraft') }}
+              </button>
+              <button
+                v-if="req.status === 'info_requested'"
+                type="button"
+                class="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
+                :disabled="busyId === req.id"
+                @click="openResubmit(req)"
+              >
+                {{ t('residentRequests.completeDocs') }}
+              </button>
+              <button
+                v-if="['draft', 'submitted', 'info_requested', 'waitlisted'].includes(req.status)"
+                type="button"
+                class="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-medium text-ink-700 hover:border-red-300 hover:text-red-700"
+                :disabled="busyId === req.id"
+                @click="withdraw(req)"
+              >
+                {{ t('residentRequests.withdraw') }}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
       <!-- Resident Tuition & Payments Section -->
       <section v-if="paymentData" class="rounded-xl border border-ink-200/80 bg-white overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200/80 px-5 py-4">
           <div>
-            <h2 class="text-sm font-bold text-ink-950">صورت‌حساب‌های شهریه و اجاره من</h2>
-            <p class="mt-0.5 text-xs text-ink-500">سابقه پرداخت‌ها و سررسیدهای آتی اسکان</p>
+            <h2 class="text-sm font-bold text-ink-950">{{ t('residentRequests.paymentsTitle') }}</h2>
+            <p class="mt-0.5 text-xs text-ink-500">{{ t('residentRequests.paymentsSubtitle') }}</p>
           </div>
           <div class="flex items-center gap-3 text-xs tabular-nums">
             <span class="font-semibold text-emerald-700">
-              پرداخت‌شده: {{ formatNumber(paymentData.summary.total_paid_toman) }} تومان
+              {{ t('residentRequests.paidTotal', { amount: formatNumber(paymentData.summary.total_paid_toman) }) }}
             </span>
             <span v-if="paymentData.summary.total_overdue_toman > 0" class="font-semibold text-red-700">
-              معوق: {{ formatNumber(paymentData.summary.total_overdue_toman) }} تومان
+              {{ t('residentRequests.overdueTotal', { amount: formatNumber(paymentData.summary.total_overdue_toman) }) }}
             </span>
           </div>
         </div>
 
         <div v-if="paymentData.items.length === 0" class="px-5 py-8 text-center text-xs text-ink-500">
-          هنوز صورت‌حساب مالی برای پرونده‌های شما صادر نشده است.
+          {{ t('residentRequests.noPayments') }}
         </div>
 
         <div v-else class="divide-y divide-ink-100">
@@ -333,17 +337,17 @@ void loadData()
             <div>
               <p class="font-bold text-ink-900">{{ pay.period_label }}</p>
               <p class="mt-0.5 text-ink-500 tabular-nums">
-                سررسید: {{ formatDate(pay.due_date) }}
-                <span v-if="pay.reference_code"> · کد پیگیری بانکی: {{ pay.reference_code }}</span>
+                {{ t('residentRequests.dueDate') }} {{ formatDate(pay.due_date) }}
+                <span v-if="pay.reference_code"> · {{ t('residentRequests.bankRef') }} {{ pay.reference_code }}</span>
               </p>
             </div>
             <div class="flex items-center gap-3 tabular-nums">
-              <span class="font-mono font-bold text-ink-950">{{ formatNumber(pay.amount_toman) }} تومان</span>
+              <span class="font-mono font-bold text-ink-950">{{ formatNumber(pay.amount_toman) }} {{ t('common.toman') }}</span>
               <span
                 class="inline-block rounded-md border px-2 py-0.5 font-medium"
-                :class="PAYMENT_STATUS_META[pay.status].cls"
+                :class="PAYMENT_STATUS_CLS[pay.status]"
               >
-                {{ PAYMENT_STATUS_META[pay.status].label }}
+                {{ t(`residentRequests.paymentStatus.${pay.status}`) }}
               </span>
             </div>
           </div>
@@ -360,7 +364,7 @@ void loadData()
       <div class="w-full max-w-md rounded-xl border border-ink-200 bg-white p-6 space-y-4">
         <div class="flex items-center justify-between border-b border-ink-100 pb-3">
           <div>
-            <h2 class="text-base font-bold text-ink-950">تکمیل مدارک و ارسال مجدد</h2>
+            <h2 class="text-base font-bold text-ink-950">{{ t('residentRequests.resubmitTitle') }}</h2>
             <p class="mt-0.5 font-mono text-xs text-ink-500" dir="ltr">
               {{ resubmitModalReq.tracking_code }}
             </p>
@@ -370,17 +374,17 @@ void loadData()
             class="rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-ink-100"
             @click="resubmitModalReq = null"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
         <p v-if="resubmitModalReq.manager_note" class="rounded-lg bg-orange-50 p-3 text-xs text-orange-900">
-          پیام سرپرست: {{ resubmitModalReq.manager_note }}
+          {{ t('residentRequests.managerMessagePrefix') }} {{ resubmitModalReq.manager_note }}
         </p>
 
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">کد ملی / شناسایی</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.nationalCode') }}</label>
             <input
               v-model="resubmitNationalCode"
               type="text"
@@ -389,7 +393,7 @@ void loadData()
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">دانشگاه یا محل اشتغال</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.universityOrg') }}</label>
             <input
               v-model="resubmitOrg"
               type="text"
@@ -397,11 +401,11 @@ void loadData()
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">توضیح یا شماره مدرک تکمیلی</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('residentRequests.extraNoteLabel') }}</label>
             <textarea
               v-model="resubmitNote"
               rows="3"
-              placeholder="گواهی اشتغال به تحصیل یا توضیحات خواسته‌شده را ثبت کنید…"
+              :placeholder="t('residentRequests.extraNotePlaceholder')"
               class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs text-ink-900"
             />
           </div>
@@ -413,7 +417,7 @@ void loadData()
             class="rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700 hover:bg-ink-50"
             @click="resubmitModalReq = null"
           >
-            انصراف
+            {{ t('common.cancel') }}
           </button>
           <button
             type="button"
@@ -421,7 +425,7 @@ void loadData()
             :disabled="resubmitSubmitting"
             @click="sendResubmit"
           >
-            {{ resubmitSubmitting ? 'در حال ارسال…' : 'ارسال مجدد برای بررسی' }}
+            {{ resubmitSubmitting ? t('residentRequests.sending') : t('residentRequests.sendResubmit') }}
           </button>
         </div>
       </div>

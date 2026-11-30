@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import { formatNumber } from '@/app/i18n'
 import type { BedStatus, DormBed, DormBlock, DormRoom } from '@/api/types'
 import { useAuthStore } from '@/modules/auth/stores/auth'
 import { adminApi } from '@/modules/dashboard/api'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   initialBlockId?: string
@@ -62,11 +65,11 @@ const roomForm = reactive({
   notes: '',
 })
 
-const BED_STATUS_MAP: Record<BedStatus, { label: string; cls: string }> = {
-  available: { label: 'آزاد', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  reserved: { label: 'رزروشده', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  occupied: { label: 'اشغال‌شده', cls: 'bg-ink-100 text-ink-800 border-ink-200' },
-  maintenance: { label: 'در حال تعمیر', cls: 'bg-red-50 text-red-700 border-red-200' },
+const BED_STATUS_CLS: Record<BedStatus, string> = {
+  available: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  reserved: 'bg-amber-50 text-amber-800 border-amber-200',
+  occupied: 'bg-ink-100 text-ink-800 border-ink-200',
+  maintenance: 'bg-red-50 text-red-700 border-red-200',
 }
 
 const filteredRooms = computed(() => {
@@ -85,7 +88,7 @@ async function loadRooms(): Promise<void> {
       roomForm.block_id = res.blocks[0].id
     }
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت اطلاعات اتاق‌ها با خطا مواجه شد.'
+    error.value = err instanceof ApiError ? err.message : t('adminRooms.fetchError')
   } finally {
     loading.value = false
   }
@@ -100,7 +103,7 @@ async function toggleMaintenance(bed: DormBed): Promise<void> {
     await loadRooms()
     emit('changed')
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'تغییر وضعیت تخت انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('adminRooms.bedUpdateError')
   } finally {
     busyBedId.value = null
   }
@@ -124,7 +127,7 @@ async function submitNewRoom(): Promise<void> {
     await loadRooms()
     emit('changed')
   } catch (err) {
-    addError.value = err instanceof ApiError ? err.message : 'ایجاد اتاق جدید با خطا مواجه شد.'
+    addError.value = err instanceof ApiError ? err.message : t('adminRooms.createRoomError')
   } finally {
     addBusy.value = false
   }
@@ -144,7 +147,7 @@ async function openBlocksModal(): Promise<void> {
     const res = await adminApi.blocks(true)
     allBlocksAdmin.value = res.items
   } catch (err) {
-    blockError.value = err instanceof ApiError ? err.message : 'دریافت فهرست بلوک‌ها انجام نشد.'
+    blockError.value = err instanceof ApiError ? err.message : t('adminRooms.blocksFetchError')
   }
 }
 
@@ -189,7 +192,7 @@ async function saveBlockForm(): Promise<void> {
     await loadRooms()
     emit('changed')
   } catch (err) {
-    blockError.value = err instanceof ApiError ? err.message : 'ذخیره اطلاعات بلوک انجام نشد.'
+    blockError.value = err instanceof ApiError ? err.message : t('adminRooms.blockSaveError')
   } finally {
     blockBusy.value = false
   }
@@ -205,7 +208,7 @@ async function toggleArchiveBlock(block: DormBlock): Promise<void> {
     await loadRooms()
     emit('changed')
   } catch (err) {
-    blockError.value = err instanceof ApiError ? err.message : 'تغییر وضعیت بایگانی بلوک انجام نشد.'
+    blockError.value = err instanceof ApiError ? err.message : t('adminRooms.blockArchiveError')
   } finally {
     blockBusy.value = false
   }
@@ -232,7 +235,7 @@ async function saveRoomEdit(): Promise<void> {
     await loadRooms()
     emit('changed')
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'ویرایش اتاق انجام نشد.'
+    error.value = err instanceof ApiError ? err.message : t('adminRooms.roomEditError')
   } finally {
     roomEditBusy.value = false
   }
@@ -259,7 +262,7 @@ void loadRooms()
           :class="selectedBlock === 'all' ? 'bg-white text-ink-950 shadow-sm' : 'text-ink-600 hover:text-ink-900'"
           @click="selectedBlock = 'all'"
         >
-          همه بلوک‌ها
+          {{ t('adminRooms.allBlocks') }}
         </button>
         <button
           v-for="block in blocks"
@@ -280,14 +283,14 @@ void loadRooms()
           class="rounded-lg border border-ink-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-800 hover:bg-ink-50 whitespace-nowrap"
           @click="openBlocksModal"
         >
-          مدیریت بلوک‌ها
+          {{ t('adminRooms.manageBlocks') }}
         </button>
         <button
           type="button"
           class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 whitespace-nowrap"
           @click="showAddRoom = true"
         >
-          افزودن اتاق جدید
+          {{ t('adminRooms.addRoom') }}
         </button>
       </div>
     </div>
@@ -311,14 +314,14 @@ void loadRooms()
 
     <!-- Empty State -->
     <div v-else-if="filteredRooms.length === 0" class="rounded-xl border border-ink-200/80 bg-white px-6 py-12 text-center">
-      <p class="text-sm font-semibold text-ink-800">اتاقی در این بلوک ثبت نشده است</p>
-      <p class="mt-1 text-xs text-ink-500">برای شروع ظرفیت‌گذاری، اولین اتاق را ثبت کنید.</p>
+      <p class="text-sm font-semibold text-ink-800">{{ t('adminRooms.emptyTitle') }}</p>
+      <p class="mt-1 text-xs text-ink-500">{{ t('adminRooms.emptySubtitle') }}</p>
       <button
         type="button"
         class="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
         @click="showAddRoom = true"
       >
-        افزودن اتاق جدید
+        {{ t('adminRooms.addRoom') }}
       </button>
     </div>
 
@@ -332,23 +335,29 @@ void loadRooms()
         <div class="flex items-start justify-between gap-4 border-b border-ink-200/80 px-5 py-4">
           <div>
             <h3 class="text-sm font-bold text-ink-950 tabular-nums">
-              اتاق {{ room.room_number }} · {{ room.block_name }}
+              {{ t('adminRooms.roomTitle', { number: room.room_number, block: room.block_name }) }}
             </h3>
             <p class="mt-1 text-xs text-ink-500 tabular-nums">
-              طبقه {{ formatNumber(room.floor) }} · ظرفیت {{ formatNumber(room.capacity) }} تخت · شهریه {{ formatNumber(room.monthly_fee_toman) }} تومان
+              {{
+                t('adminRooms.roomMeta', {
+                  floor: formatNumber(room.floor),
+                  capacity: formatNumber(room.capacity),
+                  fee: formatNumber(room.monthly_fee_toman),
+                })
+              }}
             </p>
             <p v-if="room.notes" class="mt-1 text-xs text-ink-400">{{ room.notes }}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="font-mono text-xs font-bold text-teal-800 tabular-nums whitespace-nowrap">
-              {{ formatNumber(room.available_count) }} آزاد
+              {{ t('adminRooms.availableBadge', { count: formatNumber(room.available_count) }) }}
             </span>
             <button
               type="button"
               class="rounded-md border border-ink-200 bg-white px-2 py-1 text-[0.7rem] font-medium text-ink-600 hover:border-teal-500 hover:text-teal-700"
               @click="openRoomEdit(room)"
             >
-              ویرایش
+              {{ t('common.edit') }}
             </button>
           </div>
         </div>
@@ -363,9 +372,9 @@ void loadRooms()
               <span class="font-semibold text-ink-800 tabular-nums whitespace-nowrap">{{ bed.label }}</span>
               <span
                 class="rounded-md border px-2 py-0.5 font-medium whitespace-nowrap"
-                :class="BED_STATUS_MAP[bed.status].cls"
+                :class="BED_STATUS_CLS[bed.status]"
               >
-                {{ BED_STATUS_MAP[bed.status].label }}
+                {{ t(`adminRooms.bedStatuses.${bed.status}`) }}
               </span>
               <span v-if="bed.occupant_name" class="truncate font-medium text-ink-700">
                 {{ bed.occupant_name }}
@@ -380,9 +389,9 @@ void loadRooms()
                 :disabled="busyBedId === bed.id"
                 @click="toggleMaintenance(bed)"
               >
-                {{ bed.status === 'maintenance' ? 'بازگشایی تخت' : 'انتقال به تعمیرات' }}
+                {{ bed.status === 'maintenance' ? t('adminRooms.reopenBed') : t('adminRooms.moveToMaintenance') }}
               </button>
-              <span v-else class="text-[0.7rem] text-ink-400">در اختیار ساکن</span>
+              <span v-else class="text-[0.7rem] text-ink-400">{{ t('adminRooms.occupiedByResident') }}</span>
             </div>
           </div>
         </div>
@@ -399,13 +408,13 @@ void loadRooms()
     >
       <div class="w-full max-w-md rounded-xl border border-ink-200 bg-white shadow-xl overflow-hidden">
         <div class="flex items-center justify-between border-b border-ink-200 px-5 py-4">
-          <h3 id="add-room-title" class="text-base font-bold text-ink-950">افزودن اتاق جدید</h3>
+          <h3 id="add-room-title" class="text-base font-bold text-ink-950">{{ t('adminRooms.addRoomTitle') }}</h3>
           <button
             type="button"
             class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-500 hover:bg-ink-100"
             @click="showAddRoom = false"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
@@ -419,7 +428,7 @@ void loadRooms()
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">بلوک / ساختمان</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.blockLabel') }}</label>
             <select
               v-model="roomForm.block_id"
               required
@@ -431,16 +440,16 @@ void loadRooms()
 
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">شماره اتاق</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.roomNumber') }}</label>
               <input
                 v-model="roomForm.room_number"
                 required
                 class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs"
-                placeholder="۲۰۳"
+                placeholder="203"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">طبقه</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('common.floor') }}</label>
               <input
                 v-model.number="roomForm.floor"
                 type="number"
@@ -451,7 +460,7 @@ void loadRooms()
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">تعداد تخت</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.bedCount') }}</label>
               <input
                 v-model.number="roomForm.capacity"
                 type="number"
@@ -464,7 +473,7 @@ void loadRooms()
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">شهریه ماهانه (تومان)</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.monthlyFee') }}</label>
             <input
               v-model.number="roomForm.monthly_fee_toman"
               type="number"
@@ -476,11 +485,11 @@ void loadRooms()
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">امکانات و توضیحات</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.roomNotes') }}</label>
             <input
               v-model="roomForm.notes"
               class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs"
-              placeholder="مثلاً چهار تخته · بالکن‌دار"
+              :placeholder="t('adminRooms.roomNotesPlaceholder')"
             />
           </div>
 
@@ -490,14 +499,14 @@ void loadRooms()
               class="rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700"
               @click="showAddRoom = false"
             >
-              انصراف
+              {{ t('common.cancel') }}
             </button>
             <button
               type="submit"
               class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
               :disabled="addBusy"
             >
-              {{ addBusy ? 'در حال ایجاد…' : 'ایجاد اتاق' }}
+              {{ addBusy ? t('adminRooms.creatingRoom') : t('adminRooms.createRoomBtn') }}
             </button>
           </div>
         </form>
@@ -513,20 +522,20 @@ void loadRooms()
       <div class="w-full max-w-md rounded-xl border border-ink-200 bg-white p-6 space-y-4">
         <div class="flex items-center justify-between border-b border-ink-100 pb-3">
           <h3 class="text-base font-bold text-ink-950">
-            ویرایش اتاق {{ editingRoom.room_number }} ({{ editingRoom.block_name }})
+            {{ t('adminRooms.editRoomTitle', { number: editingRoom.room_number, block: editingRoom.block_name }) }}
           </h3>
           <button
             type="button"
             class="rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-ink-100"
             @click="editingRoom = null"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
         <form class="space-y-3" @submit.prevent="saveRoomEdit">
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">شهریه ماهانه (تومان)</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.monthlyFee') }}</label>
             <input
               v-model.number="roomEditForm.monthly_fee_toman"
               type="number"
@@ -538,7 +547,7 @@ void loadRooms()
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">توضیحات اتاق</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.roomDescLabel') }}</label>
             <input
               v-model="roomEditForm.notes"
               class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs"
@@ -546,7 +555,7 @@ void loadRooms()
           </div>
           <label class="flex items-center gap-2 text-xs font-medium text-ink-700 cursor-pointer">
             <input v-model="roomEditForm.out_of_service" type="checkbox" class="h-4 w-4 accent-teal-700" />
-            <span>خارج از دسترس در کاتالوگ (تعمیرات اساسی اتاق)</span>
+            <span>{{ t('adminRooms.outOfServiceLabel') }}</span>
           </label>
           <div class="flex justify-end gap-2 pt-2 border-t border-ink-100">
             <button
@@ -554,14 +563,14 @@ void loadRooms()
               class="rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700"
               @click="editingRoom = null"
             >
-              انصراف
+              {{ t('common.cancel') }}
             </button>
             <button
               type="submit"
               class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
               :disabled="roomEditBusy"
             >
-              ذخیره تغییرات
+              {{ t('adminRooms.saveChanges') }}
             </button>
           </div>
         </form>
@@ -577,15 +586,15 @@ void loadRooms()
       <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-ink-200 bg-white p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-ink-100 pb-3">
           <div>
-            <h3 class="text-base font-bold text-ink-950">مدیریت بلوک‌ها و ساختمان‌ها</h3>
-            <p class="mt-0.5 text-xs text-ink-500">ایجاد بلوک جدید، ویرایش سرپرست/مقررات یا بایگانی بلوک</p>
+            <h3 class="text-base font-bold text-ink-950">{{ t('adminRooms.blocksModalTitle') }}</h3>
+            <p class="mt-0.5 text-xs text-ink-500">{{ t('adminRooms.blocksModalSubtitle') }}</p>
           </div>
           <button
             type="button"
             class="rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-ink-100"
             @click="showBlocksModal = false"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
@@ -607,11 +616,16 @@ void loadRooms()
               <p class="font-semibold text-ink-900">
                 {{ b.name }}
                 <span class="font-mono text-ink-500" dir="ltr">({{ b.code }})</span>
-                <span v-if="b.archived" class="text-red-600"> — بایگانی‌شده</span>
+                <span v-if="b.archived" class="text-red-600">{{ t('adminRooms.archivedBadge') }}</span>
               </p>
               <p class="text-ink-500 tabular-nums">
-                سرپرست: {{ b.supervisor_name }} · {{ formatNumber(b.total_rooms) }} اتاق ·
-                {{ formatNumber(b.active_beds) }} تخت فعال
+                {{
+                  t('adminRooms.blockStats', {
+                    supervisor: b.supervisor_name,
+                    rooms: formatNumber(b.total_rooms),
+                    beds: formatNumber(b.active_beds),
+                  })
+                }}
               </p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -620,7 +634,7 @@ void loadRooms()
                 class="rounded-md border border-ink-200 bg-white px-2.5 py-1 text-xs font-medium text-ink-700 hover:border-teal-500"
                 @click="startEditBlock(b)"
               >
-                ویرایش
+                {{ t('common.edit') }}
               </button>
               <button
                 type="button"
@@ -628,7 +642,7 @@ void loadRooms()
                 :disabled="blockBusy"
                 @click="toggleArchiveBlock(b)"
               >
-                {{ b.archived ? 'بازگردانی' : 'بایگانی' }}
+                {{ b.archived ? t('adminRooms.restoreBlock') : t('adminRooms.archiveBlock') }}
               </button>
             </div>
           </div>
@@ -636,36 +650,36 @@ void loadRooms()
 
         <form class="space-y-3 rounded-lg border border-ink-200/80 bg-ink-50/50 p-4" @submit.prevent="saveBlockForm">
           <p class="text-xs font-bold text-ink-900">
-            {{ editingBlockId ? 'ویرایش بلوک انتخاب‌شده' : 'افزودن بلوک جدید' }}
+            {{ editingBlockId ? t('adminRooms.editBlockHeading') : t('adminRooms.addBlockHeading') }}
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">نام بلوک</label>
-              <input v-model="blockForm.name" required class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs" placeholder="بلوک ارغوان" />
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.blockNameLabel') }}</label>
+              <input v-model="blockForm.name" required class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs" />
             </div>
             <div v-if="!editingBlockId">
-              <label class="block text-xs font-medium text-ink-700 mb-1">کد انگلیسی</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.blockCodeLabel') }}</label>
               <input v-model="blockForm.code" required dir="ltr" class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs" placeholder="D" />
             </div>
             <div v-if="!editingBlockId">
-              <label class="block text-xs font-medium text-ink-700 mb-1">نوع خوابگاه</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.genderFilterLabel') }}</label>
               <select v-model="blockForm.gender_policy" class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs">
-                <option value="male">پسرانه</option>
-                <option value="female">دخترانه</option>
+                <option value="male">{{ t('catalog.male') }}</option>
+                <option value="female">{{ t('catalog.female') }}</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">نام سرپرست</label>
-              <input v-model="blockForm.supervisor_name" required class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs" placeholder="مهرداد کریمی" />
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.blockSupervisorLabel') }}</label>
+              <input v-model="blockForm.supervisor_name" required class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">تعداد طبقات</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.blockFloorsLabel') }}</label>
               <input v-model.number="blockForm.floors" type="number" min="1" max="20" required class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs tabular-nums" dir="ltr" />
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">مقررات و توضیحات بلوک</label>
-            <textarea v-model="blockForm.rules" rows="2" class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs" placeholder="ساعت سکوت و قوانین تردد…" />
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('adminRooms.blockRulesLabel') }}</label>
+            <textarea v-model="blockForm.rules" rows="2" class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs" :placeholder="t('adminRooms.blockRulesPlaceholder')" />
           </div>
           <div class="flex justify-end gap-2">
             <button
@@ -674,14 +688,14 @@ void loadRooms()
               class="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700"
               @click="editingBlockId = null"
             >
-              انصراف از ویرایش
+              {{ t('adminRooms.cancelEdit') }}
             </button>
             <button
               type="submit"
               class="rounded-lg bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
               :disabled="blockBusy"
             >
-              {{ editingBlockId ? 'به‌روزرسانی بلوک' : 'ایجاد بلوک' }}
+              {{ editingBlockId ? t('adminRooms.updateBlockBtn') : t('adminRooms.createBlockBtn') }}
             </button>
           </div>
         </form>

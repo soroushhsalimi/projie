@@ -124,7 +124,7 @@ describe('E2E UJ-07: System Admin Governance, RBAC Delegation, Audit Pagination 
     expect(csvRes.status).toBe(200)
     expect(Array.from(csvRes.rawBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf])
     expect(csvRes.text.startsWith('\uFEFF')).toBe(true)
-    expect(csvRes.text).toContain("'=CMD(\"calc\")")
+    expect(csvRes.text).toContain("'=CMD(\"\"calc\"\")")
     expect(csvRes.text).toContain("'+SUM(A1:A2)")
 
     // 4. Reports summary includes financial collections
@@ -150,7 +150,7 @@ describe('E2E UJ-07: System Admin Governance, RBAC Delegation, Audit Pagination 
 
       await spa.waitFor(() => spa.router.currentRoute.value.name === 'dashboard')
       await spa.clickButton('گزارش فعالیت‌ها')
-      await spa.waitForText('فیلتر نوع')
+      await spa.waitForText('همه رویدادها')
       await spa.waitForText('صفحه ۱ از')
     } finally {
       spa.unmount()

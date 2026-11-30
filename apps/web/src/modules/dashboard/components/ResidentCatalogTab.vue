@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { CatalogRoom, DormBlock } from '@/api/types'
 import { formatNumber } from '@/app/i18n'
 import { useAuthStore } from '@/modules/auth/stores/auth'
 import { residentApi } from '@/modules/dashboard/residentApi'
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   (e: 'submitted'): void
@@ -61,7 +64,7 @@ async function loadCatalog(): Promise<void> {
       form.preferred_block_id = res.blocks[0].id
     }
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'دریافت کاتالوگ خوابگاه‌ها با خطا مواجه شد.'
+    error.value = err instanceof ApiError ? err.message : t('catalog.fetchError')
   } finally {
     loading.value = false
   }
@@ -97,7 +100,7 @@ async function submitForm(mode: 'draft' | 'submit'): Promise<void> {
     form.note = ''
     emit('submitted')
   } catch (err) {
-    modalError.value = err instanceof ApiError ? err.message : 'ثبت درخواست اسکان انجام نشد.'
+    modalError.value = err instanceof ApiError ? err.message : t('catalog.submitError')
   } finally {
     submitting.value = false
   }
@@ -123,8 +126,13 @@ void loadCatalog()
             </span>
           </div>
           <p class="text-xs text-ink-600">
-            {{ block.gender_policy === 'male' ? 'ویژه آقایان' : 'ویژه بانوان' }}
-            · {{ formatNumber(block.floors) }} طبقه · سرپرست: {{ block.supervisor_name }}
+            {{
+              t('catalog.floorsAndSupervisor', {
+                policy: block.gender_policy === 'male' ? t('catalog.maleOnly') : t('catalog.femaleOnly'),
+                floors: formatNumber(block.floors),
+                supervisor: block.supervisor_name,
+              })
+            }}
           </p>
           <p v-if="block.rules" class="text-xs leading-6 text-ink-500 border-t border-ink-100 pt-2">
             {{ block.rules }}
@@ -137,14 +145,14 @@ void loadCatalog()
             class="text-xs font-semibold text-teal-700 hover:text-teal-800"
             @click="blockFilter = block.id"
           >
-            مشاهده اتاق‌ها
+            {{ t('catalog.viewRooms') }}
           </button>
           <button
             type="button"
             class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
             @click="openRequestModal(block.id)"
           >
-            ثبت درخواست در این بلوک
+            {{ t('catalog.applyInBlock') }}
           </button>
         </div>
       </div>
@@ -154,36 +162,36 @@ void loadCatalog()
     <section class="rounded-xl border border-ink-200/80 bg-white p-4">
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
         <div>
-          <label class="block text-xs font-medium text-ink-600 mb-1">بلوک خوابگاه</label>
+          <label class="block text-xs font-medium text-ink-600 mb-1">{{ t('catalog.blockFilterLabel') }}</label>
           <select
             v-model="blockFilter"
             class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-800"
           >
-            <option value="all">همه بلوک‌ها</option>
+            <option value="all">{{ t('catalog.allBlocks') }}</option>
             <option v-for="b in blocks" :key="b.id" :value="b.id">{{ b.name }}</option>
           </select>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-ink-600 mb-1">نوع خوابگاه</label>
+          <label class="block text-xs font-medium text-ink-600 mb-1">{{ t('catalog.genderFilterLabel') }}</label>
           <select
             v-model="genderFilter"
             class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-800"
           >
-            <option value="all">همه</option>
-            <option value="male">پسرانه</option>
-            <option value="female">دخترانه</option>
+            <option value="all">{{ t('common.all') }}</option>
+            <option value="male">{{ t('catalog.male') }}</option>
+            <option value="female">{{ t('catalog.female') }}</option>
           </select>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-ink-600 mb-1">حداکثر شهریه ماهانه (تومان)</label>
+          <label class="block text-xs font-medium text-ink-600 mb-1">{{ t('catalog.maxFeeLabel') }}</label>
           <input
             v-model="maxFee"
             type="number"
             min="0"
             step="500000"
-            placeholder="مثلاً 3500000"
+            :placeholder="t('catalog.maxFeePlaceholder')"
             class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 tabular-nums"
             dir="ltr"
           />
@@ -192,14 +200,14 @@ void loadCatalog()
         <div class="flex items-center justify-between gap-3">
           <label class="inline-flex items-center gap-2 text-xs font-medium text-ink-700 cursor-pointer">
             <input v-model="onlyAvailable" type="checkbox" class="h-4 w-4 accent-teal-700" />
-            <span>فقط اتاق‌های دارای تخت آزاد</span>
+            <span>{{ t('catalog.onlyAvailable') }}</span>
           </label>
           <button
             type="button"
             class="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 whitespace-nowrap"
             @click="openRequestModal()"
           >
-            درخواست جدید
+            {{ t('catalog.newRequest') }}
           </button>
         </div>
       </div>
@@ -220,21 +228,21 @@ void loadCatalog()
       </div>
 
       <div v-else-if="filteredRooms.length === 0" class="px-6 py-12 text-center">
-        <p class="text-sm font-semibold text-ink-800">اتاقی مطابق فیلترهای انتخابی یافت نشد</p>
-        <p class="mt-1 text-xs text-ink-500">فیلترها را تغییر دهید یا همه بلوک‌ها را بررسی کنید.</p>
+        <p class="text-sm font-semibold text-ink-800">{{ t('catalog.emptyTitle') }}</p>
+        <p class="mt-1 text-xs text-ink-500">{{ t('catalog.emptySubtitle') }}</p>
       </div>
 
       <div v-else class="overflow-x-auto">
         <table class="w-full text-start text-sm">
           <thead>
             <tr class="border-b border-ink-200/80 bg-ink-50/70 text-xs font-medium text-ink-500">
-              <th class="px-4 py-3 text-start font-medium">بلوک و شماره اتاق</th>
-              <th class="px-4 py-3 text-start font-medium">طبقه</th>
-              <th class="px-4 py-3 text-start font-medium">نوع</th>
-              <th class="px-4 py-3 text-start font-medium">ظرفیت</th>
-              <th class="px-4 py-3 text-start font-medium">تخت آزاد</th>
-              <th class="px-4 py-3 text-start font-medium">شهریه ماهانه</th>
-              <th class="px-4 py-3 text-end font-medium">اقدام</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('catalog.colBlockRoom') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('catalog.colFloor') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('catalog.colGender') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('catalog.colCapacity') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('catalog.colAvailable') }}</th>
+              <th class="px-4 py-3 text-start font-medium">{{ t('catalog.colFee') }}</th>
+              <th class="px-4 py-3 text-end font-medium">{{ t('catalog.colAction') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-ink-100">
@@ -245,30 +253,30 @@ void loadCatalog()
             >
               <td class="px-4 py-3">
                 <p class="font-semibold text-ink-900">
-                  {{ room.block_name }} — اتاق {{ room.room_number }}
+                  {{ room.block_name }} — {{ t('common.room') }} {{ room.room_number }}
                 </p>
                 <p class="mt-0.5 text-xs text-ink-500">{{ room.notes || '—' }}</p>
               </td>
               <td class="px-4 py-3 text-xs text-ink-700 tabular-nums">
-                طبقه {{ formatNumber(room.floor) }}
+                {{ t('common.floor') }} {{ formatNumber(room.floor) }}
               </td>
               <td class="px-4 py-3 text-xs text-ink-600">
-                {{ room.gender_policy === 'male' ? 'آقایان' : 'بانوان' }}
+                {{ room.gender_policy === 'male' ? t('catalog.men') : t('catalog.women') }}
               </td>
               <td class="px-4 py-3 text-xs text-ink-700 tabular-nums">
-                {{ formatNumber(room.capacity) }} تخت
+                {{ formatNumber(room.capacity) }} {{ t('common.beds') }}
               </td>
               <td class="px-4 py-3 text-xs font-semibold tabular-nums">
                 <span :class="room.available_count > 0 ? 'text-emerald-700' : 'text-ink-400'">
                   {{
                     room.available_count > 0
-                      ? `${formatNumber(room.available_count)} تخت آزاد`
-                      : 'تکمیل'
+                      ? t('catalog.availableBedsCount', { count: formatNumber(room.available_count) })
+                      : t('catalog.full')
                   }}
                 </span>
               </td>
               <td class="px-4 py-3 text-xs font-semibold text-ink-900 tabular-nums whitespace-nowrap">
-                {{ formatNumber(room.monthly_fee_toman) }} تومان
+                {{ formatNumber(room.monthly_fee_toman) }} {{ t('common.toman') }}
               </td>
               <td class="px-4 py-3 text-end whitespace-nowrap">
                 <button
@@ -276,7 +284,7 @@ void loadCatalog()
                   class="rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
                   @click="openRequestModal(room.block_id)"
                 >
-                  درخواست اسکان
+                  {{ t('catalog.requestBedCta') }}
                 </button>
               </td>
             </tr>
@@ -294,9 +302,9 @@ void loadCatalog()
       <div class="w-full max-w-lg rounded-xl border border-ink-200 bg-white p-6 space-y-4">
         <div class="flex items-center justify-between border-b border-ink-100 pb-3">
           <div>
-            <h2 class="text-base font-bold text-ink-950">فرم درخواست اسکان</h2>
+            <h2 class="text-base font-bold text-ink-950">{{ t('catalog.modalTitle') }}</h2>
             <p class="mt-0.5 text-xs text-ink-500">
-              اطلاعات درخواست برای بررسی به سرپرست بلوک ارسال می‌شود.
+              {{ t('catalog.modalSubtitle') }}
             </p>
           </div>
           <button
@@ -304,7 +312,7 @@ void loadCatalog()
             class="rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-ink-100"
             @click="modalOpen = false"
           >
-            بستن
+            {{ t('common.close') }}
           </button>
         </div>
 
@@ -318,33 +326,33 @@ void loadCatalog()
 
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">بلوک مورد تقاضا</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.preferredBlock') }}</label>
             <select
               v-model="form.preferred_block_id"
               class="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900"
             >
               <option v-for="b in blocks" :key="b.id" :value="b.id">
-                {{ b.name }} ({{ b.gender_policy === 'male' ? 'آقایان' : 'بانوان' }})
+                {{ b.name }} ({{ b.gender_policy === 'male' ? t('catalog.men') : t('catalog.women') }})
               </option>
             </select>
             <p v-if="selectedBlockInfo?.rules" class="mt-1 text-[0.7rem] text-ink-500">
-              مقررات بلوک: {{ selectedBlockInfo.rules }}
+              {{ t('catalog.blockRulesPrefix') }} {{ selectedBlockInfo.rules }}
             </p>
           </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">کد ملی / شناسایی</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.nationalCode') }}</label>
               <input
                 v-model="form.national_code"
                 type="text"
-                placeholder="مثلاً 0019283746"
+                :placeholder="t('catalog.nationalCodePlaceholder')"
                 class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs text-ink-900 tabular-nums"
                 dir="ltr"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">شماره تماس</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.contactPhone') }}</label>
               <input
                 v-model="form.phone"
                 type="text"
@@ -357,16 +365,16 @@ void loadCatalog()
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-ink-700 mb-1">دانشگاه یا محل اشتغال</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.universityOrg') }}</label>
               <input
                 v-model="form.university_or_org"
                 type="text"
-                placeholder="مثلاً دانشگاه تهران — مهندسی نرم‌افزار"
+                :placeholder="t('catalog.universityOrgPlaceholder')"
                 class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs text-ink-900"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-ink-700 mb-1">مدت اقامت (ماه)</label>
+              <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.desiredMonths') }}</label>
               <input
                 v-model.number="form.desired_months"
                 type="number"
@@ -379,11 +387,11 @@ void loadCatalog()
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">توضیحات تکمیلی (اختیاری)</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('catalog.noteOptional') }}</label>
             <textarea
               v-model="form.note"
               rows="2"
-              placeholder="ترجیح طبقه، ساعت ورود یا توضیحات مدارک…"
+              :placeholder="t('catalog.notePlaceholder')"
               class="w-full rounded-lg border border-ink-200 px-3 py-2 text-xs text-ink-900"
             />
           </div>
@@ -396,7 +404,7 @@ void loadCatalog()
             :disabled="submitting"
             @click="submitForm('draft')"
           >
-            ذخیره پیش‌نویس
+            {{ t('catalog.saveDraft') }}
           </button>
           <button
             type="button"
@@ -404,7 +412,7 @@ void loadCatalog()
             :disabled="submitting"
             @click="submitForm('submit')"
           >
-            {{ submitting ? 'در حال ثبت…' : 'ثبت و ارسال نهایی' }}
+            {{ submitting ? t('catalog.submitting') : t('catalog.submitFinal') }}
           </button>
         </div>
       </div>

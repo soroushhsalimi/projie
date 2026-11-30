@@ -279,7 +279,28 @@ export async function mountRealSpa(
   const originalGlobalFetch = globalThis.fetch
   const originalWindowFetch = window.fetch
 
-  const bridgedFetch: typeof fetch = (input, init) => session.rawFetch(input, init)
+  const bridgedFetch: typeof fetch = async (input, init) => {
+    const res = await session.rawFetch(input, init)
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    if (rawUrl.includes('/api/v1/auth/logout')) {
+      session.accessToken = null
+    } else if (
+      res.ok &&
+      (rawUrl.includes('/api/v1/auth/login') ||
+        rawUrl.includes('/api/v1/auth/register') ||
+        rawUrl.includes('/api/v1/auth/refresh'))
+    ) {
+      try {
+        const cloned = await res.clone().json()
+        if (cloned && typeof cloned.access_token === 'string') {
+          session.accessToken = cloned.access_token
+        }
+      } catch {
+        // Ignore non-JSON auth responses
+      }
+    }
+    return res
+  }
   globalThis.fetch = bridgedFetch
   window.fetch = bridgedFetch
 

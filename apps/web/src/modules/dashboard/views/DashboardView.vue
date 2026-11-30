@@ -62,27 +62,27 @@ const roleLabel = computed(() => (auth.user ? t(`dashboard.roles.${auth.user.rol
 const NAV_ITEMS = computed<Array<{ key: ActiveTab; label: string }>>(() => {
   if (!isStaff.value) {
     return [
-      { key: 'catalog', label: 'کاتالوگ خوابگاه‌ها' },
-      { key: 'my-requests', label: 'درخواست‌ها و اسکان من' },
-      { key: 'maintenance', label: 'گزارش خرابی و تعمیرات' },
-      { key: 'notifications', label: 'اعلان‌ها و پیام‌ها' },
-      { key: 'profile', label: 'پروفایل و امنیت' },
+      { key: 'catalog', label: t('dashboard.nav.catalog') },
+      { key: 'my-requests', label: t('dashboard.nav.myRequests') },
+      { key: 'maintenance', label: t('dashboard.nav.residentMaintenance') },
+      { key: 'notifications', label: t('dashboard.nav.notifications') },
+      { key: 'profile', label: t('dashboard.nav.profile') },
     ]
   }
   const base: Array<{ key: ActiveTab; label: string }> = [
-    { key: 'overview', label: 'نمای کلی' },
-    { key: 'requests', label: 'درخواست‌های اسکان' },
-    { key: 'rooms', label: 'اتاق‌ها و تخت‌ها' },
-    { key: 'residents', label: 'ساکنان و حساب‌ها' },
-    { key: 'payments', label: 'امور مالی و اجاره' },
-    { key: 'maintenance', label: 'تیکت تعمیرات' },
-    { key: 'reports', label: 'گزارش‌ها و خروجی' },
+    { key: 'overview', label: t('dashboard.nav.overview') },
+    { key: 'requests', label: t('dashboard.nav.requests') },
+    { key: 'rooms', label: t('dashboard.nav.rooms') },
+    { key: 'residents', label: t('dashboard.nav.residents') },
+    { key: 'payments', label: t('dashboard.nav.payments') },
+    { key: 'maintenance', label: t('dashboard.nav.staffMaintenance') },
+    { key: 'reports', label: t('dashboard.nav.reports') },
   ]
   if (isAdmin.value) {
-    base.push({ key: 'audit', label: 'گزارش فعالیت‌ها' })
+    base.push({ key: 'audit', label: t('dashboard.nav.audit') })
   }
-  base.push({ key: 'notifications', label: 'اعلان‌ها و پیام‌ها' })
-  base.push({ key: 'profile', label: 'پروفایل و امنیت' })
+  base.push({ key: 'notifications', label: t('dashboard.nav.notifications') })
+  base.push({ key: 'profile', label: t('dashboard.nav.profile') })
   return base
 })
 
@@ -103,7 +103,7 @@ async function loadOverview(): Promise<void> {
     overviewData.value = await adminApi.overview()
   } catch (err) {
     overviewError.value =
-      err instanceof ApiError ? err.message : 'دریافت اطلاعات داشبورد با خطا مواجه شد.'
+      err instanceof ApiError ? err.message : t('dashboard.overviewFetchError')
   } finally {
     overviewLoading.value = false
   }
@@ -172,8 +172,8 @@ watch(
     <!-- Sidebar Navigation (260px on desktop, slide-over on mobile) -->
     <aside
       class="no-print fixed inset-y-0 start-0 z-50 flex w-[260px] flex-col border-e border-ink-200/80 bg-white transition-transform duration-200 lg:static lg:translate-x-0"
-      :class="mobileSidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'"
-      aria-label="منوی پنل مدیریت"
+      :class="mobileSidebarOpen ? 'translate-x-0' : 'rtl:translate-x-full ltr:-translate-x-full lg:translate-x-0'"
+      :aria-label="t('dashboard.sidebarLabel')"
     >
       <div class="flex h-16 items-center justify-between border-b border-ink-200/80 px-5">
         <button
@@ -182,7 +182,7 @@ watch(
           @click="selectTab(isStaff ? 'overview' : 'catalog')"
         >
           <BrandMark :size="30" decorative />
-          <span class="text-base font-extrabold tracking-tight text-ink-950">سرا</span>
+          <span class="text-base font-extrabold tracking-tight text-ink-950">{{ t('app.name') }}</span>
         </button>
 
         <button
@@ -190,7 +190,7 @@ watch(
           class="rounded-lg p-1.5 text-xs text-ink-500 hover:bg-ink-100 lg:hidden"
           @click="mobileSidebarOpen = false"
         >
-          بستن
+          {{ t('common.close') }}
         </button>
       </div>
 
@@ -239,7 +239,7 @@ watch(
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span>{{ signingOut ? 'در حال خروج…' : 'خروج از حساب' }}</span>
+          <span>{{ signingOut ? t('dashboard.signingOut') : t('dashboard.signOut') }}</span>
         </button>
       </div>
     </aside>
@@ -252,7 +252,7 @@ watch(
           <button
             type="button"
             class="rounded-lg border border-ink-200 bg-white p-2 text-ink-700 hover:bg-ink-50 lg:hidden"
-            aria-label="باز کردن منو"
+            :aria-label="t('dashboard.openMenu')"
             @click="mobileSidebarOpen = true"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -260,9 +260,9 @@ watch(
             </svg>
           </button>
 
-          <nav aria-label="مسیر صفحه" class="flex items-center gap-2 text-sm whitespace-nowrap truncate">
+          <nav :aria-label="t('dashboard.breadcrumbLabel')" class="flex items-center gap-2 text-sm whitespace-nowrap truncate">
             <span class="text-ink-500">
-              {{ isStaff ? 'پنل مدیریت خوابگاه' : 'پورتال ساکنان سرا' }}
+              {{ isStaff ? t('dashboard.staffWorkspace') : t('dashboard.residentWorkspace') }}
             </span>
             <span class="text-ink-300" aria-hidden="true">/</span>
             <span class="font-semibold text-ink-950">{{ currentSectionLabel }}</span>
@@ -272,6 +272,7 @@ watch(
         <div class="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
+            data-testid="dashboard-lang-toggle"
             class="rounded-lg border border-ink-200 bg-white px-2.5 py-2 font-mono text-xs font-semibold text-ink-700 transition hover:bg-ink-50 whitespace-nowrap"
             :aria-label="locale === 'fa-IR' ? 'Switch to English' : 'تغییر زبان به فارسی'"
             @click="toggleLanguage"
@@ -284,7 +285,7 @@ watch(
             class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 whitespace-nowrap shrink-0"
             @click="selectTab(isStaff ? 'requests' : 'my-requests')"
           >
-            {{ isStaff ? 'بررسی درخواست‌ها' : 'درخواست‌های من' }}
+            {{ isStaff ? t('dashboard.reviewRequestsCta') : t('dashboard.myRequestsCta') }}
           </button>
         </div>
       </header>

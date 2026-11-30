@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import AlertBanner from '@/modules/auth/components/AlertBanner.vue'
@@ -9,6 +10,7 @@ import FormField from '@/modules/auth/components/FormField.vue'
 import PasswordField from '@/modules/auth/components/PasswordField.vue'
 import { authApi } from '@/modules/auth/api'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -27,7 +29,7 @@ async function requestReset(): Promise<void> {
   errorMessage.value = ''
   successMessage.value = ''
   if (!email.value.trim()) {
-    errorMessage.value = 'لطفاً ایمیل حساب کاربری خود را وارد کنید.'
+    errorMessage.value = t('auth.forgotPassword.emailRequired')
     return
   }
   loading.value = true
@@ -40,7 +42,7 @@ async function requestReset(): Promise<void> {
     }
     step.value = 'reset'
   } catch (err) {
-    errorMessage.value = err instanceof ApiError ? err.message : 'ارسال درخواست بازیابی ناموفق بود.'
+    errorMessage.value = err instanceof ApiError ? err.message : t('auth.forgotPassword.requestFailed')
   } finally {
     loading.value = false
   }
@@ -50,7 +52,7 @@ async function submitReset(): Promise<void> {
   errorMessage.value = ''
   successMessage.value = ''
   if (!token.value.trim() || newPassword.value.length < 10) {
-    errorMessage.value = 'کد بازیابی و رمز عبور جدید (حداقل ۱۰ کاراکتر) را وارد کنید.'
+    errorMessage.value = t('auth.forgotPassword.resetInvalid')
     return
   }
   loading.value = true
@@ -61,7 +63,7 @@ async function submitReset(): Promise<void> {
       void router.push('/login')
     }, 1200)
   } catch (err) {
-    errorMessage.value = err instanceof ApiError ? err.message : 'بازنشانی رمز عبور انجام نشد.'
+    errorMessage.value = err instanceof ApiError ? err.message : t('auth.forgotPassword.resetFailed')
   } finally {
     loading.value = false
   }
@@ -72,15 +74,17 @@ async function submitReset(): Promise<void> {
   <AuthShell mode="login">
     <div class="auth-card">
       <header class="mb-6">
-        <p class="text-[0.65rem] font-bold uppercase tracking-[0.28em] text-teal-700">SARA</p>
+        <p class="text-[0.65rem] font-bold uppercase tracking-[0.28em] text-teal-700">
+          {{ t('app.latin') }}
+        </p>
         <h1 class="mt-2 text-[1.5rem] font-extrabold tracking-tight text-ink-950">
-          بازیابی رمز عبور
+          {{ t('auth.forgotPassword.title') }}
         </h1>
         <p class="mt-2 text-sm leading-6 text-ink-500">
           {{
             step === 'request'
-              ? 'ایمیل ثبت‌شده خود را وارد کنید تا کد تغییر رمز صادر شود.'
-              : 'کد بازیابی و رمز عبور جدید خود را ثبت کنید.'
+              ? t('auth.forgotPassword.requestSubtitle')
+              : t('auth.forgotPassword.resetSubtitle')
           }}
         </p>
       </header>
@@ -99,7 +103,7 @@ async function submitReset(): Promise<void> {
         v-if="devTokenHint"
         class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 space-y-1"
       >
-        <p class="font-semibold">کد بازیابی محیط آزمایشی (پیش‌نمایش):</p>
+        <p class="font-semibold">{{ t('auth.forgotPassword.devTokenLabel') }}</p>
         <p class="font-mono text-[0.75rem] select-all" dir="ltr">{{ devTokenHint }}</p>
       </div>
 
@@ -107,8 +111,8 @@ async function submitReset(): Promise<void> {
         <FormField
           id="reset-email"
           v-model="email"
-          label="ایمیل حساب"
-          placeholder="you@example.com"
+          :label="t('auth.forgotPassword.emailLabel')"
+          :placeholder="t('auth.emailPlaceholder')"
           type="email"
           autocomplete="email"
           inputmode="email"
@@ -117,7 +121,7 @@ async function submitReset(): Promise<void> {
         />
 
         <button type="submit" class="btn-primary" :disabled="loading">
-          <span>{{ loading ? 'در حال ارسال…' : 'دریافت کد بازیابی' }}</span>
+          <span>{{ loading ? t('auth.forgotPassword.sending') : t('auth.forgotPassword.sendCode') }}</span>
         </button>
 
         <button
@@ -125,7 +129,7 @@ async function submitReset(): Promise<void> {
           class="w-full rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700 hover:bg-ink-50"
           @click="step = 'reset'"
         >
-          کد بازیابی را دارم
+          {{ t('auth.forgotPassword.haveCode') }}
         </button>
       </form>
 
@@ -133,8 +137,8 @@ async function submitReset(): Promise<void> {
         <FormField
           id="reset-token"
           v-model="token"
-          label="کد بازیابی"
-          placeholder="کد دریافت‌شده را وارد کنید"
+          :label="t('auth.forgotPassword.tokenLabel')"
+          :placeholder="t('auth.forgotPassword.tokenPlaceholder')"
           type="text"
           ltr
           required
@@ -143,13 +147,13 @@ async function submitReset(): Promise<void> {
         <PasswordField
           id="new-password"
           v-model="newPassword"
-          label="رمز عبور جدید"
-          placeholder="حداقل ۱۰ کاراکتر"
+          :label="t('auth.forgotPassword.newPasswordLabel')"
+          :placeholder="t('auth.passwordPlaceholder')"
           autocomplete="new-password"
         />
 
         <button type="submit" class="btn-primary" :disabled="loading">
-          <span>{{ loading ? 'در حال ثبت…' : 'تغییر رمز عبور' }}</span>
+          <span>{{ loading ? t('auth.forgotPassword.submitting') : t('auth.forgotPassword.submitReset') }}</span>
         </button>
 
         <button
@@ -157,12 +161,12 @@ async function submitReset(): Promise<void> {
           class="w-full rounded-lg border border-ink-200 bg-white px-4 py-2 text-xs font-semibold text-ink-700 hover:bg-ink-50"
           @click="step = 'request'"
         >
-          درخواست کد جدید
+          {{ t('auth.forgotPassword.requestNewCode') }}
         </button>
       </form>
 
       <p class="mt-6 text-center text-sm text-ink-500">
-        <RouterLink to="/login" class="link">بازگشت به صفحه ورود</RouterLink>
+        <RouterLink to="/login" class="link">{{ t('auth.forgotPassword.backToLogin') }}</RouterLink>
       </p>
     </div>
   </AuthShell>

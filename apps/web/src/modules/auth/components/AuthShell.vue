@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
+import { setLocale } from '@/app/i18n'
 import BrandMark from '@/shared/components/BrandMark.vue'
 
 defineProps<{ mode: 'login' | 'register' }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+function toggleLanguage(): void {
+  setLocale(locale.value === 'fa-IR' ? 'en-US' : 'fa-IR')
+}
 
 const features = [
   { key: 'request', icon: 'calendar' },
@@ -127,17 +132,31 @@ const features = [
         aria-hidden="true"
       />
       <div class="relative w-full max-w-[29rem] animate-fade-up">
-        <div class="mb-6 flex items-center justify-between lg:hidden">
-          <div class="flex items-center gap-2.5">
+        <div class="mb-5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 lg:hidden">
             <BrandMark :size="40" decorative />
             <div class="leading-tight">
               <div class="text-lg font-extrabold text-ink-950">{{ t('app.name') }}</div>
               <div class="text-[0.6rem] tracking-[0.3em] text-ink-400">{{ t('app.latin') }}</div>
             </div>
           </div>
-          <RouterLink :to="mode === 'login' ? '/register' : '/login'" class="text-xs font-medium text-ink-400">
-            {{ mode === 'login' ? t('auth.registerLink') : t('auth.loginLink') }}
-          </RouterLink>
+          <div class="ms-auto flex items-center gap-3">
+            <RouterLink
+              :to="mode === 'login' ? '/register' : '/login'"
+              class="text-xs font-medium text-ink-400 lg:hidden"
+            >
+              {{ mode === 'login' ? t('auth.registerLink') : t('auth.loginLink') }}
+            </RouterLink>
+            <button
+              type="button"
+              data-testid="auth-lang-toggle"
+              class="rounded-lg border border-ink-200 bg-white/90 px-2.5 py-1.5 font-mono text-xs font-semibold text-ink-700 shadow-sm transition hover:border-teal-400 hover:bg-white whitespace-nowrap"
+              :aria-label="locale === 'fa-IR' ? 'Switch to English' : 'تغییر زبان به فارسی'"
+              @click="toggleLanguage"
+            >
+              {{ locale === 'fa-IR' ? 'EN' : 'FA' }}
+            </button>
+          </div>
         </div>
 
         <slot />

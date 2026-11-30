@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { AuthSessionInfo } from '@/api/types'
@@ -7,6 +8,7 @@ import { formatDateTime } from '@/app/i18n'
 import { authApi } from '@/modules/auth/api'
 import { useAuthStore } from '@/modules/auth/stores/auth'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 
 const profileForm = reactive({
@@ -39,7 +41,7 @@ async function loadSessions(): Promise<void> {
     const res = await authApi.sessions()
     sessions.value = res.items
   } catch (err) {
-    sessionError.value = err instanceof ApiError ? err.message : 'دریافت نشست‌های فعال انجام نشد.'
+    sessionError.value = err instanceof ApiError ? err.message : t('profile.sessionsFetchError')
   } finally {
     sessionsLoading.value = false
   }
@@ -55,9 +57,9 @@ async function saveProfile(): Promise<void> {
       phone: profileForm.phone.trim() || null,
     })
     auth.user = updated
-    profileMessage.value = 'اطلاعات پروفایل با موفقیت ذخیره شد.'
+    profileMessage.value = t('profile.profileSaved')
   } catch (err) {
-    profileError.value = err instanceof ApiError ? err.message : 'به‌روزرسانی پروفایل انجام نشد.'
+    profileError.value = err instanceof ApiError ? err.message : t('profile.profileError')
   } finally {
     profileSaving.value = false
   }
@@ -67,11 +69,11 @@ async function submitPasswordChange(): Promise<void> {
   passwordMessage.value = ''
   passwordError.value = ''
   if (passwordForm.new_password.length < 10) {
-    passwordError.value = 'رمز عبور جدید باید حداقل ۱۰ کاراکتر باشد.'
+    passwordError.value = t('profile.passwordLengthError')
     return
   }
   if (passwordForm.new_password !== passwordForm.confirm_password) {
-    passwordError.value = 'تکرار رمز عبور جدید مطابقت ندارد.'
+    passwordError.value = t('profile.passwordMismatchError')
     return
   }
   passwordSaving.value = true
@@ -86,7 +88,7 @@ async function submitPasswordChange(): Promise<void> {
     passwordForm.confirm_password = ''
     await loadSessions()
   } catch (err) {
-    passwordError.value = err instanceof ApiError ? err.message : 'تغییر رمز عبور انجام نشد.'
+    passwordError.value = err instanceof ApiError ? err.message : t('profile.passwordError')
   } finally {
     passwordSaving.value = false
   }
@@ -100,7 +102,7 @@ async function revokeOthers(): Promise<void> {
     sessionMessage.value = res.message
     await loadSessions()
   } catch (err) {
-    sessionError.value = err instanceof ApiError ? err.message : 'بستن سایر نشست‌ها انجام نشد.'
+    sessionError.value = err instanceof ApiError ? err.message : t('profile.revokeOthersError')
   }
 }
 
@@ -112,7 +114,7 @@ async function revokeOne(id: string): Promise<void> {
     await authApi.revokeSession(id)
     await loadSessions()
   } catch (err) {
-    sessionError.value = err instanceof ApiError ? err.message : 'لغو نشست انجام نشد.'
+    sessionError.value = err instanceof ApiError ? err.message : t('profile.revokeOneError')
   } finally {
     busySessionId.value = null
   }
@@ -127,9 +129,9 @@ void loadSessions()
       <!-- Profile Form -->
       <section class="rounded-xl border border-ink-200/80 bg-white p-6 space-y-4">
         <div class="border-b border-ink-100 pb-3">
-          <h2 class="text-sm font-bold text-ink-950">اطلاعات هویتی و تماس</h2>
+          <h2 class="text-sm font-bold text-ink-950">{{ t('profile.infoTitle') }}</h2>
           <p class="mt-0.5 text-xs text-ink-500">
-            نام نمایشی و شماره تماس شما برای هماهنگی‌های اسکان
+            {{ t('profile.infoSubtitle') }}
           </p>
         </div>
 
@@ -150,7 +152,7 @@ void loadSessions()
 
         <form class="space-y-3" @submit.prevent="saveProfile">
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">ایمیل (غیرقابل تغییر)</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('profile.emailReadonly') }}</label>
             <input
               :value="auth.user?.email"
               disabled
@@ -159,7 +161,7 @@ void loadSessions()
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">نام و نام خانوادگی</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('profile.fullName') }}</label>
             <input
               v-model="profileForm.full_name"
               required
@@ -167,7 +169,7 @@ void loadSessions()
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">شماره تماس</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('profile.phone') }}</label>
             <input
               v-model="profileForm.phone"
               dir="ltr"
@@ -181,7 +183,7 @@ void loadSessions()
               class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
               :disabled="profileSaving"
             >
-              {{ profileSaving ? 'در حال ذخیره…' : 'ذخیره اطلاعات پروفایل' }}
+              {{ profileSaving ? t('profile.savingProfile') : t('profile.saveProfile') }}
             </button>
           </div>
         </form>
@@ -190,9 +192,9 @@ void loadSessions()
       <!-- Change Password Form -->
       <section class="rounded-xl border border-ink-200/80 bg-white p-6 space-y-4">
         <div class="border-b border-ink-100 pb-3">
-          <h2 class="text-sm font-bold text-ink-950">تغییر رمز عبور</h2>
+          <h2 class="text-sm font-bold text-ink-950">{{ t('profile.passwordTitle') }}</h2>
           <p class="mt-0.5 text-xs text-ink-500">
-            پس از تغییر رمز، سایر نشست‌های فعال به‌صورت خودکار بسته می‌شوند.
+            {{ t('profile.passwordSubtitle') }}
           </p>
         </div>
 
@@ -213,7 +215,7 @@ void loadSessions()
 
         <form class="space-y-3" @submit.prevent="submitPasswordChange">
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">رمز عبور فعلی</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('profile.currentPassword') }}</label>
             <input
               v-model="passwordForm.current_password"
               type="password"
@@ -223,7 +225,7 @@ void loadSessions()
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">رمز عبور جدید (حداقل ۱۰ کاراکتر)</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('profile.newPassword') }}</label>
             <input
               v-model="passwordForm.new_password"
               type="password"
@@ -234,7 +236,7 @@ void loadSessions()
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1">تکرار رمز عبور جدید</label>
+            <label class="block text-xs font-medium text-ink-700 mb-1">{{ t('profile.confirmPassword') }}</label>
             <input
               v-model="passwordForm.confirm_password"
               type="password"
@@ -250,7 +252,7 @@ void loadSessions()
               class="rounded-lg border border-ink-300 bg-white px-4 py-2 text-xs font-semibold text-ink-900 hover:bg-ink-50 disabled:opacity-60"
               :disabled="passwordSaving"
             >
-              {{ passwordSaving ? 'در حال تغییر…' : 'به‌روزرسانی رمز عبور' }}
+              {{ passwordSaving ? t('profile.updatingPassword') : t('profile.updatePassword') }}
             </button>
           </div>
         </form>
@@ -261,9 +263,9 @@ void loadSessions()
     <section class="rounded-xl border border-ink-200/80 bg-white overflow-hidden">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-ink-200/80 px-5 py-4">
         <div>
-          <h2 class="text-sm font-bold text-ink-950">نشست‌های فعال حساب کاربری</h2>
+          <h2 class="text-sm font-bold text-ink-950">{{ t('profile.sessionsTitle') }}</h2>
           <p class="mt-0.5 text-xs text-ink-500">
-            مشاهده دستگاه‌های متصل و لغو دسترسی نشست‌های مشکوک
+            {{ t('profile.sessionsSubtitle') }}
           </p>
         </div>
         <button
@@ -271,7 +273,7 @@ void loadSessions()
           class="rounded-lg border border-red-200 bg-red-50/70 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
           @click="revokeOthers"
         >
-          خروج از سایر دستگاه‌ها
+          {{ t('profile.revokeOthers') }}
         </button>
       </div>
 
@@ -287,7 +289,7 @@ void loadSessions()
       </div>
 
       <div v-else-if="sessions.length === 0" class="px-5 py-8 text-center text-xs text-ink-500">
-        نشست فعال دیگری ثبت نشده است.
+        {{ t('profile.noSessions') }}
       </div>
 
       <div v-else class="divide-y divide-ink-100">
@@ -305,11 +307,11 @@ void loadSessions()
                 v-if="session.is_current"
                 class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[0.65rem] font-semibold text-emerald-800"
               >
-                نشست فعلی
+                {{ t('profile.currentSession') }}
               </span>
             </div>
             <p class="text-ink-500 tabular-nums">
-              آی‌پی: <span dir="ltr">{{ session.ip }}</span> · شروع: {{ formatDateTime(session.issued_at) }}
+              {{ t('profile.ipAndStarted', { ip: session.ip, time: formatDateTime(session.issued_at) }) }}
             </p>
           </div>
           <button
@@ -319,7 +321,7 @@ void loadSessions()
             :disabled="busySessionId === session.id"
             @click="revokeOne(session.id)"
           >
-            لغو نشست
+            {{ t('profile.revokeSession') }}
           </button>
         </div>
       </div>
