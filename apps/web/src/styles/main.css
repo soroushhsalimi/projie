@@ -108,6 +108,22 @@
     @apply w-full rounded-2xl border border-ink-200 bg-white px-4 py-3.5 text-[0.95rem] text-ink-900 shadow-sm outline-none transition duration-200 placeholder:text-ink-300 hover:border-ink-300 focus:border-teal-400 focus:ring-4 focus:ring-teal-500/10 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400;
   }
 
+  html[dir='rtl'] .field-input-leading {
+    padding-right: 2.75rem;
+  }
+
+  html[dir='ltr'] .field-input-leading {
+    padding-left: 2.75rem;
+  }
+
+  html[dir='rtl'] .field-input-trailing {
+    padding-left: 2.75rem;
+  }
+
+  html[dir='ltr'] .field-input-trailing {
+    padding-right: 2.75rem;
+  }
+
   .field-input-error {
     @apply border-red-300 bg-red-50/30 focus:border-red-400 focus:ring-red-500/10;
   }

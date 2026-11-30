@@ -33,6 +33,9 @@ const slots = useSlots()
 
 const hasLeading = computed(() => Boolean(slots.leading))
 const hasTrailing = computed(() => Boolean(slots.trailing))
+const shouldForceLtr = computed(
+  () => props.ltr && (model.value.length > 0 || props.type === 'email'),
+)
 const describedBy = computed(() => {
   if (props.error) return `${props.id}-error`
   if (props.hint) return `${props.id}-hint`
@@ -68,15 +71,15 @@ const describedBy = computed(() => {
         :disabled="disabled"
         :required="required"
         :inputmode="inputmode"
-        :dir="ltr ? 'ltr' : undefined"
+        :dir="shouldForceLtr ? 'ltr' : undefined"
         :aria-invalid="Boolean(error)"
         :aria-describedby="describedBy"
         class="field-input"
         :class="{
           'field-input-error': Boolean(error),
-          'ps-11': hasLeading,
-          'pe-11': hasTrailing,
-          'text-left': ltr,
+          'field-input-leading': hasLeading,
+          'field-input-trailing': hasTrailing,
+          'text-left': shouldForceLtr,
         }"
       />
 

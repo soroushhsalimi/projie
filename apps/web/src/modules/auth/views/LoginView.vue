@@ -144,7 +144,7 @@ async function loginWithGoogle(): Promise<void> {
         />
 
         <div class="flex items-center justify-between gap-3">
-          <p class="flex items-center gap-1.5 text-[0.7rem] text-ink-400">
+          <p class="flex items-center gap-1.5 text-[0.72rem] text-ink-500">
             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <rect x="4" y="10" width="16" height="10" rx="2.5" />
               <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke-linecap="round" />
@@ -186,7 +186,7 @@ async function loginWithGoogle(): Promise<void> {
 
         <div class="relative flex items-center py-1">
           <div class="flex-grow border-t border-ink-200" />
-          <span class="mx-3 shrink-0 text-[0.7rem] text-ink-400">{{ t('auth.or') }}</span>
+          <span class="mx-3 shrink-0 text-[0.72rem] text-ink-500">{{ t('auth.or') }}</span>
           <div class="flex-grow border-t border-ink-200" />
         </div>
 
@@ -223,38 +223,47 @@ async function loginWithGoogle(): Promise<void> {
         <RouterLink to="/register" class="link">{{ t('auth.registerLink') }}</RouterLink>
       </p>
 
-      <div
+      <details
         v-if="isDev"
-        class="mt-6 rounded-xl border border-ink-200 bg-sand-50/70 p-3.5"
+        class="group mt-5 rounded-xl border border-ink-200 bg-sand-50/70 px-3.5 py-2.5"
       >
-        <p class="text-xs font-semibold text-ink-700">{{ t('auth.demo.title') }}</p>
-        <div class="mt-2.5 space-y-1.5">
+        <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-ink-700 select-none">
+          <span>{{ t('auth.demo.title') }}</span>
+          <svg
+            class="h-4 w-4 text-ink-500 transition-transform group-open:rotate-180"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </summary>
+        <div class="mt-2.5 grid grid-cols-3 gap-1.5">
           <button
             type="button"
-            class="flex w-full items-center justify-between rounded-lg border border-teal-200 bg-white px-3 py-2 text-start text-xs transition hover:border-teal-400 hover:bg-teal-50/50"
+            class="rounded-lg border border-teal-200 bg-white px-2 py-2 text-center text-xs font-semibold text-teal-800 transition hover:border-teal-400 hover:bg-teal-50/50"
             @click="form.email = 'admin@sara.ir'; form.password = 'Admin12345!'"
           >
-            <span class="font-semibold text-teal-800">{{ t('dashboard.roles.admin') }}</span>
-            <span class="font-mono text-[0.7rem] text-ink-500" dir="ltr">admin@sara.ir / Admin12345!</span>
+            {{ t('dashboard.roles.admin') }}
           </button>
           <button
             type="button"
-            class="flex w-full items-center justify-between rounded-lg border border-ink-200 bg-white px-3 py-2 text-start text-xs transition hover:border-teal-300"
+            class="rounded-lg border border-ink-200 bg-white px-2 py-2 text-center text-xs font-medium text-ink-700 transition hover:border-teal-300"
             @click="form.email = 'manager@sara.ir'; form.password = 'Manager12345!'"
           >
-            <span class="font-medium text-ink-700">{{ t('dashboard.roles.manager') }}</span>
-            <span class="font-mono text-[0.7rem] text-ink-500" dir="ltr">manager@sara.ir / Manager12345!</span>
+            {{ t('dashboard.roles.manager') }}
           </button>
           <button
             type="button"
-            class="flex w-full items-center justify-between rounded-lg border border-ink-200 bg-white px-3 py-2 text-start text-xs transition hover:border-teal-300"
+            class="rounded-lg border border-ink-200 bg-white px-2 py-2 text-center text-xs font-medium text-ink-700 transition hover:border-teal-300"
             @click="form.email = 'resident@sara.ir'; form.password = 'Resident12345!'"
           >
-            <span class="font-medium text-ink-700">{{ t('dashboard.roles.user') }}</span>
-            <span class="font-mono text-[0.7rem] text-ink-500" dir="ltr">resident@sara.ir / Resident12345!</span>
+            {{ t('dashboard.roles.user') }}
           </button>
         </div>
-      </div>
+      </details>
     </div>
   </AuthShell>
 </template>

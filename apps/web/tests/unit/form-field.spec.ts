@@ -35,4 +35,29 @@ describe('FormField', () => {
 
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['ali@example.com'])
   })
+
+  it('keeps localized placeholder direction while empty and applies ltr + trailing class cleanly', async () => {
+    const wrapper = mount(FormField, {
+      props: {
+        id: 'password',
+        label: 'رمز عبور',
+        type: 'password',
+        placeholder: 'حداقل ۱۰ کاراکتر',
+        ltr: true,
+        modelValue: '',
+      },
+      slots: { trailing: '<button type="button">eye</button>' },
+      global: { plugins: [i18n] },
+    })
+
+    const input = wrapper.get('input')
+    expect(input.attributes('dir')).toBeUndefined()
+    expect(input.classes()).toContain('field-input-trailing')
+    expect(input.classes()).not.toContain('text-left')
+
+    await wrapper.setProps({ modelValue: 'SecretPass123' })
+    expect(input.attributes('dir')).toBe('ltr')
+    expect(input.classes()).toContain('text-left')
+    expect(input.classes()).toContain('field-input-trailing')
+  })
 })
