@@ -171,8 +171,12 @@ watch(
 
     <!-- Sidebar Navigation (260px on desktop, slide-over on mobile) -->
     <aside
-      class="no-print fixed inset-y-0 start-0 z-50 flex w-[260px] flex-col border-e border-ink-200/80 bg-white transition-transform duration-200 lg:static lg:translate-x-0"
-      :class="mobileSidebarOpen ? 'translate-x-0' : 'rtl:translate-x-full ltr:-translate-x-full lg:translate-x-0'"
+      class="no-print fixed inset-y-0 start-0 z-50 flex w-[260px] flex-col border-e border-ink-200/80 bg-white transition-transform duration-200 lg:static"
+      :class="
+        mobileSidebarOpen
+          ? 'translate-x-0'
+          : 'max-lg:rtl:translate-x-full max-lg:ltr:-translate-x-full'
+      "
       :aria-label="t('dashboard.sidebarLabel')"
     >
       <div class="flex h-16 items-center justify-between border-b border-ink-200/80 px-5">
